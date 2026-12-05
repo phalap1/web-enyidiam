@@ -34,8 +34,8 @@ const later = await Promise.all(
       <p class="hero__dates">
         <span class="hero__medal" aria-hidden="true"><small>Aged</small>{person.age}</span>
         <span>
-          <time datetime={String(person.born)}>{person.born}</time> –
-          <time datetime={String(person.died)}>{person.died}</time>
+          <time datetime={person.bornISO}>{person.bornDate}</time> –
+          <time datetime={person.diedISO}>{person.diedDate}</time>
           <span class="visually-hidden">, aged {person.age}</span>
           <br /><span class="hero__town">{person.hometown}</span>
         </span>

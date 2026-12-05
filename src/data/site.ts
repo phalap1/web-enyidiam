@@ -8,14 +8,23 @@ export const person = {
   praiseName: 'Nne Omereoha',
   honorific: 'Late Nneoha',
   title: 'Madam',
-  birthName: 'Mgbeke Kalu Okoro',
+  birthName: 'Mgbeke Kanu Okoro',
+  maidenName: 'Née Kanu',
   firstName: 'Enyidia',
   christianName: 'Margaret',
   surname: 'Nwosu',
   fullName: 'Madam Enyidia Margaret Nwosu',
+  subtitle: 'A Life of Faith, Industry, Generosity and Love',
   born: 1948,
+  bornDate: '4 July 1948',
+  bornISO: '1948-07-04',
   died: 2026,
+  diedDate: '12 March 2026',
+  diedISO: '2026-03-12',
+  diedWhere: 'Enugu, Enugu State, Nigeria',
   age: 78,
+  homeName: 'Canopy',
+  parish: 'St. Peter and St. Paul Catholic Church, Ugwuakuma',
   hometown: 'Obichie Compound, Ugwuakuma – Arochukwu, Abia State',
   epitaph: 'Mama, may your gentle soul rest in perfect peace, Amen!',
 } as const;
@@ -114,6 +123,10 @@ export const visitorNotes = {
   dressCode: d.dress_code,
   livestream: d.livestream_url,
   directions: d.directions,
+};
+
+export const archive = {
+  driveUrl: d.archive_drive_url,
 };
 
 // who built the site; shown as small print in the footer and the poster view

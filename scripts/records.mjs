@@ -77,6 +77,8 @@ const peopleRows = readSheet(wb, 'People', [
 
 const byId = new Map();
 for (const p of peopleRows) {
+  // Blank guided input rows (ID pre-numbered, no name or links yet) stay off the map until filled in
+  if (!p.name && !p.father && !p.mother && !p.linkedTo) continue;
   const at = `People row ${p._row}`;
   p.id = p.id.toUpperCase();
   if (!/^P\d+$/.test(p.id)) { err(at, `ID "${p.id}" should look like P001`); continue; }

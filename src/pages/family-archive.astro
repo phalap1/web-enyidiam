@@ -1,0 +1,159 @@
+---
+// Family archive & downloads door. Protect `/family-archive*` and `/family-tree.svg`
+// at the edge with Cloudflare Zero Trust Access (free up to 50 approved emails)
+// and/or link a Restricted Google Drive folder via `archive_drive_url` in website-details.xlsx.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Ornament from '../components/Ornament.astro';
+import { getImage } from 'astro:assets';
+import { archive, person } from '../data/site';
+import { photos } from '../data/gallery';
+import { people, marriages } from '../lib/family';
+import { url } from '../lib/url';
+
+const downloads = await Promise.all(
+  photos.slice(0, 10).map(async (p, i) => {
+    const full = await getImage({ src: p.src, format: 'jpg', quality: 92 });
+    const thumb = await getImage({ src: p.src, width: 320, format: 'webp', quality: 72 });
+    const slug = (p.caption ?? `photo-${i + 1}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return { caption: p.caption ?? p.alt, alt: p.alt, full: full.src, thumb: thumb.src, file: `nne-omereoha-${slug}.jpg` };
+  }),
+);
+---
+<BaseLayout title="Family Archive" description={`Approved family downloads for ${person.fullName}: printable genealogy tree, burial poster, and HD photographs.`}>
+  <Fragment slot="head">
+    <meta name="robots" content="noindex, nofollow" />
+  </Fragment>
+
+  <header class="section page-head">
+    <div class="container container--narrow section-head">
+      <p class="eyebrow">Approved Family Archive</p>
+      <h1>Family tree &amp; HD downloads</h1>
+      <Ornament />
+      <p class="lead">
+        Printable keepsakes and full-resolution files for family members of {person.fullName}.
+      </p>
+    </div>
+  </header>
+
+  <section class="section section--paper" aria-labelledby="tree-dl-title">
+    <div class="container container--narrow">
+      <h2 id="tree-dl-title">Printable Genealogy Tree</h2>
+      <p class="note">
+        Automatically built from the family records ({people.length} people, {marriages.length} marriages).
+        The SVG file stays razor-sharp at any print size (A4, A3, or wall poster), or use Print / Save as PDF right from your browser.
+      </p>
+      <div class="actions">
+        <a class="button" href={url('family-tree.svg')} download="Nne-Omereoha-family-tree.svg">Download family tree (SVG)</a>
+        <a class="button button--ghost" href={url('family-tree.svg')} target="_blank" rel="noopener">Open full tree</a>
+        <button type="button" class="button button--ghost" data-print-tree>Print / Save as PDF</button>
+      </div>
+      <div class="tree-preview">
+        <img src={url('family-tree.svg')} alt={`Printable family tree of ${person.fullName}`} loading="lazy" />
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="poster-dl-title">
+    <div class="container container--narrow">
+      <h2 id="poster-dl-title">Burial Poster &amp; Full Photo Speaks Archive</h2>
+      <div class="actions">
+        <a class="button" href={url('burial-poster.jpg')} download="Nne-Omereoha-burial-poster.jpg">Download burial poster (JPG)</a>
+        <a class="button button--ghost" href={url('funeral.ics')}>Add funeral dates to calendar (.ics)</a>
+        {archive.driveUrl && (
+          <a class="button" href={archive.driveUrl} target="_blank" rel="noopener">Open Restricted Google Drive HD Archive</a>
+        )}
+      </div>
+      {!archive.driveUrl && (
+        <p class="hint">
+          Full 89-photo HD album link (Google Drive, restricted to approved family emails) can be added in <code>records/website-details.xlsx</code> under <code>archive_drive_url</code>.
+        </p>
+      )}
+    </div>
+  </section>
+
+  <section class="section section--paper" aria-labelledby="hd-dl-title">
+    <div class="container">
+      <header class="section-head">
+        <h2 id="hd-dl-title">Featured HD Photographs</h2>
+        <Ornament />
+      </header>
+      <ul class="dl-grid" role="list">
+        {downloads.map((d) => (
+          <li class="dl-card">
+            <img src={d.thumb} alt={d.alt} loading="lazy" decoding="async" />
+            <div class="dl-card__body">
+              <p class="dl-card__cap">{d.caption}</p>
+              <a class="dl-card__btn" href={d.full} download={d.file}>Download HD</a>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  document.querySelector('[data-print-tree]')?.addEventListener('click', () => window.print());
+</script>
+
+<style>
+  .page-head { padding-bottom: var(--space-m); }
+  .lead, .note { color: var(--ink-soft); max-width: 58ch; }
+  .note { margin-block: var(--space-xs) var(--space-m); }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--space-s); margin-block: var(--space-s) var(--space-m); }
+  .hint { font-size: var(--step--1); color: var(--ink-soft); }
+  .tree-preview {
+    margin-top: var(--space-m);
+    padding: var(--space-xs);
+    background: var(--ivory);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow-x: auto;
+  }
+  .tree-preview img { width: 100%; height: auto; display: block; }
+
+  .dl-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: var(--space-m);
+    padding: 0;
+    list-style: none;
+  }
+  .dl-card {
+    background: var(--ivory);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .dl-card img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    object-position: 50% 25%;
+    background: var(--paper-deep);
+  }
+  .dl-card__body {
+    padding: var(--space-s);
+    display: grid;
+    gap: var(--space-xs);
+    margin-top: auto;
+  }
+  .dl-card__cap { font-size: var(--step--1); color: var(--ink); }
+  .dl-card__btn {
+    justify-self: start;
+    font-size: var(--step--1);
+    font-weight: 600;
+    color: var(--navy);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  @media print {
+    :global(header.site-header), :global(footer.site-footer), .page-head, .actions, .note, #tree-dl-title, section:not(:first-of-type) {
+      display: none !important;
+    }
+    .tree-preview { border: 0; padding: 0; margin: 0; }
+  }
+</style>

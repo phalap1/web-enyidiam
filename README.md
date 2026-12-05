@@ -1,6 +1,6 @@
 # Enyidia'm
 
-Memorial site for Madam Enyidia Margaret Nwosu (Nne Omereoha), 1948 – 2026.
+Memorial site for Madam Enyidia Margaret Nwosu (Nne Omereoha, née Kanu), 4 July 1948 – 12 March 2026.
 
 Built with Astro as a static site. Most visitors will be on slow mobile data,
 so it ships very little JavaScript, serves AVIF/WebP images and keeps working
@@ -45,7 +45,7 @@ open out of with `data-family-origin`.
 The "Made by Innova Byte™" line lives in `maker` in `src/data/site.ts`. Keep
 ™ until the trade mark is registered; only then switch it to ®.
 
-`notes/story-original.md` keeps the first transcript of her story word for word.
+`notes/biography-official.md` holds the official family biography (`Madam_Margaret_Enyidiya_Nwosu_Biography.docx`), which is the authoritative source for `src/content/chapters/` and `src/data/site.ts`. `notes/story-original.md` keeps the earlier transcript for reference.
 
 ## Content
 
@@ -94,15 +94,24 @@ The download button in the poster view serves `/burial-poster.jpg`, the
 poster with a thin credit strip added underneath
 (`src/assets/posters/credit-strip.png`).
 
-Still to replace: the sample tributes, the "Still to come" notes in the
-chapters, the video ids (the videos page borrows gallery photos as covers
-until then), and the
-WhatsApp/email in `site.ts`.
+Still to replace: the video ids (the videos page borrows gallery photos as covers
+until then), and the WhatsApp/email in `site.ts`.
 
 ## Deploying
 
 **Cloudflare Pages:** build command `npm run build`, output `dist`, and set
 `SITE_URL` to the site address. `public/_headers` sets the cache headers.
+
+**Approved Family Archive (`/family-archive/` & `/family-tree.svg`):**
+- Both paths are excluded from search indexing and service-worker precaching.
+- To gate them for approved family members at zero cost on Cloudflare Pages:
+  in Cloudflare Dashboard -> **Zero Trust -> Access -> Applications -> Add
+  Self-hosted**, protect paths `/family-archive*` and `/family-tree.svg` with an
+  **Email OTP** policy listing approved family emails (free up to 50 users;
+  visitors receive a 6-digit email code, no passwords needed).
+- For the full 89-photo HD album, paste a Restricted Google Drive folder link
+  into `records/website-details.xlsx` (`Details -> archive_drive_url`) and run
+  `npm run details`.
 
 **Vercel:** import the repo. `vercel.json` has the build and header settings.
 

@@ -1,6 +1,9 @@
 ---
 name: "Pst Felix nwosu and Family"
 relation: "Son"
+personId: "P025"
+photo: "../../../assets/tributes/pst-felix-nwosu.jpg"
+photoAlt: "Pastor Felix Ibeabuchi Nwosu in yellow attire"
 featured: false
 order: 100
 ---

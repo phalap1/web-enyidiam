@@ -1,14 +1,16 @@
 ---
 order: 7
-title: Going home
-period: "2026"
+title: Her final chapter, and a legacy that outlives her
+period: "12 March 2026"
 image: ../../assets/photos/white-lace.jpg
 imageAlt: Mama in a white lace blouse, coral beads and a silver head-tie
 imageCaption: In white lace and coral beads
 ---
 
-Mama passed away in 2026 after a brief illness, at the age of seventy-eight. Her husband, Mazi Nwosu Okoro, went before her.
+Late Madam Margaret Enyidiya Nwosu passed away on 12 March 2026 at Enugu in Enugu State, Nigeria, at the age of seventy-eight.
 
-She is survived by her seven children and an adopted son, her co-wife, three stepchildren, her grandchildren, and many cousins, relatives and friends. Her loss is felt deeply by every one of them.
+Her story is not confined to its final date. It lives in the years of labour, faith, hospitality and generosity that came before it — in the family she raised, the people she fed and counselled, and the home known as Canopy whose welcome remains part of community memory. The seeds she planted in her fields, in her home and in the hearts of those she helped continue to bear fruit.
 
-*Mama, may your gentle soul rest in perfect peace. Amen.*
+Her life reminds us that greatness is not always found in titles or public acclaim; sometimes it is found in the woman who feeds the hungry, welcomes the stranger, offers wise counsel, works tirelessly and gives generously.
+
+*Mama, your labour was not in vain. May your gentle soul continue to rest in perfect peace. Amen.*

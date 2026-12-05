@@ -7,7 +7,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SHELL_EXT = /\.(html|css|js|woff2|webmanifest|svg|ico|ics)$/i;
-const SKIP = [/^sw\.js$/, /^404\.html$/, /^_headers$/, /^robots\.txt$/];
+const SKIP = [/^sw\.js$/, /^404\.html$/, /^_headers$/, /^robots\.txt$/, /^family-archive\//, /^family-tree\.svg$/];
 const MAX_SHELL_FILE_BYTES = 120 * 1024;
 
 async function walk(dir) {

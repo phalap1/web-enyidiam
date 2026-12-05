@@ -17,9 +17,10 @@ const spotAfter: Record<number, number> = { 1: 0, 3: 1 };
 <BaseLayout title="Her Story" description={`The life of ${person.fullName}, ${person.born} – ${person.died}, told by her family.`}>
   <header class="section page-head">
     <div class="container container--narrow section-head">
-      <p class="eyebrow">{person.born} – {person.died}</p>
+      <p class="eyebrow">{person.bornDate} – {person.diedDate}</p>
       <h1>The story of <span class="script praise">{person.praiseName}</span></h1>
       <Ornament />
+      <p class="subtitle">{person.subtitle}</p>
       <p class="to-map"><a href="#family-preview">See her family map</a></p>
     </div>
   </header>
@@ -31,15 +32,15 @@ const spotAfter: Record<number, number> = { 1: 0, 3: 1 };
           <p class="chapter__period">{c.data.period}</p>
           <h2 id={`${c.id}-title`} class="chapter__title">{c.data.title}</h2>
           {c.data.image && (
-            <figure class="chapter__figure">
+            <figure class:list={['chapter__figure', { 'chapter__figure--wide': c.data.image.width > c.data.image.height * 1.15 }]}>
               <Picture
                 src={c.data.image}
                 alt={c.data.imageAlt ?? ''}
                 formats={['avif']}
                 fallbackFormat="webp"
-                widths={[...new Set([360, 560, 704].map((w) => Math.min(w, c.data.image!.width)))]}
-                sizes="(min-width: 30rem) 22rem, 80vw"
-                quality={58}
+                widths={[...new Set([360, 560, 880].map((w) => Math.min(w, c.data.image!.width)))]}
+                sizes={c.data.image.width > c.data.image.height * 1.15 ? '(min-width: 40rem) 34rem, 92vw' : '(min-width: 30rem) 22rem, 80vw'}
+                quality={60}
                 loading={i === 0 ? 'eager' : 'lazy'}
                 decoding="async"
               />
@@ -60,6 +61,7 @@ const spotAfter: Record<number, number> = { 1: 0, 3: 1 };
   .page-head { padding-bottom: var(--space-m); }
   .praise { display: block; font-size: var(--step-4); color: var(--brown-soft); }
   .timeline { padding-bottom: var(--space-m); }
+  .subtitle { font-style: italic; color: var(--ink-soft); margin-bottom: var(--space-xs); }
   .to-map { font-size: var(--step--1); }
   .chapter {
     position: relative;
@@ -80,6 +82,8 @@ const spotAfter: Record<number, number> = { 1: 0, 3: 1 };
   .chapter__period { color: var(--brown); letter-spacing: 0.12em; text-transform: uppercase; font-size: var(--step--1); }
   .chapter__title { font-size: var(--step-3); margin-bottom: var(--space-s); }
   .chapter__figure { width: min(22rem, 80%); margin: var(--space-m) auto; text-align: center; }
+  .chapter__figure--wide { width: min(34rem, 96%); }
   .chapter__figure :global(img) { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; object-position: 50% 35%; border-radius: var(--radius); background: var(--paper-deep); box-shadow: 0 0 0 5px var(--ivory), 0 0 0 6px rgb(162 106 64 / 45%), var(--shadow); }
+  .chapter__figure--wide :global(img) { aspect-ratio: 3 / 2; object-position: 50% 25%; }
   .chapter__figure figcaption { margin-top: 0.7rem; font-size: var(--step--1); font-style: italic; color: var(--ink-soft); }
 </style>

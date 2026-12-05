@@ -29,7 +29,7 @@ const items = await Promise.all(
       format: 'webp',
       quality: 72,
     });
-    return { ...p, widths, large: large.src };
+    return { ...p, widths, large: large.src, wide: p.src.width > p.src.height * 1.15 };
   }),
 );
 ---
@@ -47,7 +47,7 @@ const items = await Promise.all(
 
   <ul class="gallery__list" role="list" aria-label={label}>
     {items.map((p, i) => (
-      <li class="gallery__item">
+      <li class:list={['gallery__item', { 'gallery__item--wide': variant === 'grid' && p.wide }]}>
         <figure>
           <a class="gallery__link" href={p.large} data-index={i} data-caption={p.caption ?? p.alt}>
             <Picture
@@ -182,10 +182,13 @@ const items = await Promise.all(
     gap: var(--space-m);
   }
   .gallery__item { flex: 0 1 16rem; min-width: 0; }
+  .gallery__item--wide { flex: 0 1 24rem; }
   .gallery--preview .gallery__list { gap: var(--space-s); }
   .gallery--preview .gallery__item { flex-basis: calc(50% - var(--space-s)); max-width: 15rem; }
   .gallery__link { aspect-ratio: 4 / 5; }
+  .gallery__item--wide .gallery__link { aspect-ratio: 3 / 2; }
   .gallery__link :global(.gallery__img) { height: 100%; object-fit: cover; object-position: 50% 35%; }
+  .gallery__item--wide .gallery__link :global(.gallery__img) { object-position: 50% 25%; }
   figcaption { justify-content: center; text-align: center; }
 
   .gallery__link {

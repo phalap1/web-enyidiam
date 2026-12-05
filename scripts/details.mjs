@@ -76,14 +76,14 @@ const wb = new ExcelJS.Workbook();
 await wb.xlsx.readFile(file);
 
 // ---------- Details ----------
-const KNOWN = ['site_url', 'tribute_email', 'tribute_whatsapp', 'contact_name', 'contact_phone', 'dress_code', 'livestream_url', 'directions'];
+const KNOWN = ['site_url', 'tribute_email', 'tribute_whatsapp', 'contact_name', 'contact_phone', 'dress_code', 'livestream_url', 'directions', 'archive_drive_url'];
 const details = {};
 for (const r of readSheet(wb, 'Details', [['key', 'Item'], ['value', 'Your answer', false]])) {
   const at = `Details row ${r._row}`;
   if (!KNOWN.includes(r.key)) { warn(at, `"${r.key}" is not an item the website uses; ignored`); continue; }
   if (!r.value) continue;
   let v = r.value;
-  if (r.key === 'site_url' || r.key === 'livestream_url') {
+  if (r.key === 'site_url' || r.key === 'livestream_url' || r.key === 'archive_drive_url') {
     if (!/^https?:\/\//.test(v)) v = `https://${v}`;
     try { new URL(v); } catch { err(at, `${r.key} "${r.value}" is not a web address`); continue; }
   }
