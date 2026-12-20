@@ -11,7 +11,7 @@ import { people, marriages } from '../lib/family';
 import { url } from '../lib/url';
 
 const downloads = await Promise.all(
-  photos.slice(0, 10).map(async (p, i) => {
+  photos.map(async (p, i) => {
     const full = await getImage({ src: p.src, format: 'jpg', quality: 92 });
     const thumb = await getImage({ src: p.src, width: 320, format: 'webp', quality: 72 });
     const slug = (p.caption ?? `photo-${i + 1}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

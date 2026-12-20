@@ -18,7 +18,82 @@ import { person } from '../data/site';
   </div>
 </BaseLayout>
 
+<script>
+  // Progressively append admin-uploaded gallery photos (from private Supabase bucket via signed URLs)
+  (async () => {
+    try {
+      const res = await fetch('/api/media', { headers: { Accept: 'application/json' } });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        photos?: { id: string; caption: string; alt: string; url: string; era?: string; width: number; height: number }[];
+      };
+      const list = document.querySelector<HTMLUListElement>('[data-gallery] .gallery__list');
+      if (!list || !data.photos?.length) return;
+      for (const p of data.photos) {
+        const li = document.createElement('li');
+        li.dataset.livePhoto = p.id;
+        li.className = p.width > p.height * 1.15 ? 'gallery__item gallery__item--wide' : 'gallery__item';
+        const fig = document.createElement('figure');
+        const a = document.createElement('a');
+        a.className = 'gallery__link';
+        a.href = p.url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        const img = document.createElement('img');
+        img.className = 'gallery__img';
+        img.src = p.url;
+        img.alt = p.alt;
+        img.width = p.width;
+        img.height = p.height;
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        a.appendChild(img);
+        fig.appendChild(a);
+        const cap = document.createElement('figcaption');
+        cap.textContent = p.caption;
+        if (p.era) {
+          const era = document.createElement('span');
+          era.className = 'gallery__era';
+          era.textContent = p.era;
+          cap.append(' ', era);
+        }
+        fig.appendChild(cap);
+        li.appendChild(fig);
+        list.appendChild(li);
+      }
+    } catch {
+      // Static gallery works offline and without backend
+    }
+  })();
+</script>
+
 <style>
   .page-head { padding-bottom: var(--space-m); }
   .gallery-wrap { padding-bottom: var(--space-xl); }
+  .gallery-wrap :global(.gallery__item[data-live-photo]) { flex: 0 1 16rem; min-width: 0; }
+  .gallery-wrap :global(.gallery__item--wide[data-live-photo]) { flex: 0 1 24rem; }
+  .gallery-wrap :global(.gallery__item[data-live-photo] .gallery__link) {
+    display: block;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--paper-deep);
+    box-shadow: var(--shadow);
+  }
+  .gallery-wrap :global(.gallery__item--wide[data-live-photo] .gallery__link) { aspect-ratio: 16 / 10; }
+  .gallery-wrap :global(.gallery__item[data-live-photo] .gallery__img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 30%;
+  }
+  .gallery-wrap :global(.gallery__item[data-live-photo] figcaption) {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-xs);
+    padding-top: 0.45rem;
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+    text-align: center;
+  }
 </style>

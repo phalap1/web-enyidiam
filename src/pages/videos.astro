@@ -17,10 +17,70 @@ import { person } from '../data/site';
       </p>
     </div>
   </header>
-  <div class="container container--narrow video-list">
+  <div class="container container--narrow video-list" data-video-list>
     {videos.map((v) => <YouTubeEmbed {...v} />)}
   </div>
 </BaseLayout>
+
+<script>
+  // Progressively append admin-published YouTube links using the exact click-to-load facade pattern
+  (async () => {
+    try {
+      const res = await fetch('/api/media', { headers: { Accept: 'application/json' } });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        videos?: { id: string; title: string; description?: string }[];
+      };
+      const list = document.querySelector<HTMLElement>('[data-video-list]');
+      if (!list || !data.videos?.length) return;
+      const existing = new Set(
+        [...list.querySelectorAll<HTMLElement>('yt-facade')].map((el) => el.dataset.id || ''),
+      );
+      for (const v of data.videos) {
+        if (!v.id || existing.has(v.id)) continue;
+        const fig = document.createElement('figure');
+        fig.className = 'yt';
+        const facade = document.createElement('yt-facade');
+        facade.dataset.id = v.id;
+        facade.dataset.title = v.title;
+        const a = document.createElement('a');
+        a.className = 'yt__link';
+        a.href = `https://www.youtube.com/watch?v=${v.id}`;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.setAttribute('aria-label', `Play video: ${v.title}`);
+        const img = document.createElement('img');
+        img.className = 'yt__poster';
+        img.src = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`;
+        img.alt = '';
+        img.width = 480;
+        img.height = 360;
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        const play = document.createElement('span');
+        play.className = 'yt__play';
+        play.setAttribute('aria-hidden', 'true');
+        play.innerHTML = '<svg viewBox="0 0 68 48" width="68" height="48"><path d="M66.5 7.7A8.5 8.5 0 0 0 60.5 1.7C55.2.3 34 .3 34 .3s-21.2 0-26.5 1.4a8.5 8.5 0 0 0-6 6C.1 13 .1 24 .1 24s0 11 1.4 16.3a8.5 8.5 0 0 0 6 6c5.3 1.4 26.5 1.4 26.5 1.4s21.2 0 26.5-1.4a8.5 8.5 0 0 0 6-6C67.9 35 67.9 24 67.9 24s0-11-1.4-16.3Z" fill="rgba(23,44,87,0.88)"/><path d="M45 24 27 14v20Z" fill="#fff"/></svg>';
+        a.append(img, play);
+        facade.appendChild(a);
+        const cap = document.createElement('figcaption');
+        const strong = document.createElement('strong');
+        strong.textContent = v.title;
+        cap.appendChild(strong);
+        if (v.description) {
+          const desc = document.createElement('span');
+          desc.className = 'yt__desc';
+          desc.textContent = v.description;
+          cap.appendChild(desc);
+        }
+        fig.append(facade, cap);
+        list.appendChild(fig);
+      }
+    } catch {
+      // Static videos work offline and without backend
+    }
+  })();
+</script>
 
 <style>
   .page-head { padding-bottom: var(--space-m); }

@@ -6,7 +6,7 @@ import serviceWorker from './integrations/service-worker.mjs';
 import { readFileSync } from 'node:fs';
 // the address from records/website-details.xlsx, unless the build sets SITE_URL
 const fromRecords = JSON.parse(readFileSync(new URL('./src/data/details.json', import.meta.url), 'utf8')).details?.site_url;
-const SITE = process.env.SITE_URL ?? fromRecords ?? 'https://enyidia-nwosu.pages.dev';
+const SITE = process.env.SITE_URL ?? fromRecords ?? 'https://enyidianwosu.life';
 const BASE = process.env.BASE_PATH ?? '/';
 
 export default defineConfig({

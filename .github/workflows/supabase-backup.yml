@@ -1,0 +1,53 @@
+# Runs every 5 days to:
+#   1. Export approved Supabase tributes JSON + private images (also keeps
+#      Supabase Free active so it does not auto-pause after 7 days idle).
+#   2. Upload the JSON snapshot as a workflow artifact.
+#   3. Mirror JSON + private media to Google Drive via rclone when RCLONE_CONF is set.
+
+name: Supabase keep-alive and backup
+
+on:
+  schedule:
+    - cron: '0 4 */5 * *'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Export tributes JSON and download private media
+        if: ${{ secrets.PUBLIC_SUPABASE_URL != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        env:
+          PUBLIC_SUPABASE_URL: ${{ secrets.PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/sync-tributes.mjs
+
+      - name: Upload JSON snapshot artifact
+        if: ${{ secrets.PUBLIC_SUPABASE_URL != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tributes-export-${{ github.run_number }}
+          path: records/tributes-export.json
+          retention-days: 90
+
+      - name: Mirror backup to Google Drive via rclone
+        if: ${{ secrets.RCLONE_CONF != '' && secrets.PUBLIC_SUPABASE_URL != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        env:
+          RCLONE_REMOTE: ${{ secrets.RCLONE_REMOTE }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq rclone
+          mkdir -p ~/.config/rclone
+          printf '%s\n' "${{ secrets.RCLONE_CONF }}" > ~/.config/rclone/rclone.conf
+          REMOTE="${RCLONE_REMOTE:-gdrive:Enyidia-Memorial-Backup}"
+          STAMP="$(date -u +%Y-%m-%d)"
+          rclone copyto records/tributes-export.json "$REMOTE/json/tributes-export.json"
+          rclone copyto records/tributes-export.json "$REMOTE/json/snapshots/tributes-$STAMP.json"
+          if [ -d backups/tribute-media ]; then
+            rclone copy backups/tribute-media "$REMOTE/tribute-media"
+          fi

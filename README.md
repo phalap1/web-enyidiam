@@ -99,8 +99,31 @@ until then), and the WhatsApp/email in `site.ts`.
 
 ## Deploying
 
-**Cloudflare Pages:** build command `npm run build`, output `dist`, and set
-`SITE_URL` to the site address. `public/_headers` sets the cache headers.
+**Cloudflare Pages (primary host — `https://enyidianwosu.life`):**
+Build command `npm run build`, output `dist`, and Cloudflare automatically
+deploys `functions/api/*` alongside the static site in the same project.
+Set environment variables in Cloudflare Pages (`SITE_URL`,
+`PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, server-only
+`SUPABASE_SERVICE_ROLE_KEY`, plus `CF_ACCESS_ALLOWED_EMAILS` / `ADMIN_SECRET`).
+`public/_headers` sets CSP and cache headers.
+
+**Live tributes, private storage & backups:**
+- Run `supabase/migrations/001_tributes.sql` once in Supabase SQL Editor to
+  create `tributes`, `site_media`, `site_settings`, RLS policies, and the
+  private `tribute-media` bucket (500 KB max per compressed image).
+- On `/tributes/`, public submissions stay paused until enabled in the Family
+  Admin Console (`/tributes/#admin`). New submissions default to `pending` and
+  only appear publicly once approved.
+- `npm run sync:tributes` exports `records/tributes-export.json` and downloads
+  private media locally to `backups/tribute-media/`.
+- `./scripts/backup-to-gdrive.sh` mirrors the JSON snapshot and media to Google
+  Drive via `rclone`. `.github/workflows/supabase-backup.yml` automates this
+  every 5 days (which also keeps Supabase Free from auto-pausing).
+
+**Vercel (redirect only):**
+`vercel.json` permanently redirects (`308`) all traffic from
+`https://web-enyidiam.vercel.app/` to `https://enyidianwosu.life/` so there is no
+split hosting.
 
 **Approved Family Archive (`/family-archive/` & `/family-tree.svg`):**
 - Both paths are excluded from search indexing and service-worker precaching.
@@ -113,7 +136,6 @@ until then), and the WhatsApp/email in `site.ts`.
   into `records/website-details.xlsx` (`Details -> archive_drive_url`) and run
   `npm run details`.
 
-**Vercel:** import the repo. `vercel.json` has the build and header settings.
 
 **GitHub Pages:** pushing to `main` runs `.github/workflows/deploy.yml`. In the
 repo go to Settings → Pages and choose "GitHub Actions" as the source.

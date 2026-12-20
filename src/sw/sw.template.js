@@ -133,6 +133,16 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
+  // Never intercept live API routes or private archive downloads
+  if (
+    url.origin === SCOPE.origin &&
+    (url.pathname.startsWith('/api/') ||
+      url.pathname.startsWith('/family-archive') ||
+      url.pathname === '/family-tree.svg')
+  ) {
+    return;
+  }
+
   if (request.mode === 'navigate') {
     event.respondWith(pageStrategy(event));
     return;

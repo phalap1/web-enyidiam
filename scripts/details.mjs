@@ -5,7 +5,7 @@
 //   npm run details -- --check only check, write nothing
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { access, mkdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import ExcelJS from 'exceljs';
 import sharp from 'sharp';
 
@@ -137,18 +137,23 @@ if (errors.length) {
 }
 if (checkOnly) { console.log('\nAll good. (Check only, nothing written.)'); process.exit(0); }
 
-// photos: upright 4:5, person kept in frame, metadata dropped (sharp writes none by default)
-const POS = { 'Top': 'north', 'Centre': 'centre', 'Bottom': 'south' };
-await rm(outPhotos, { recursive: true, force: true });
+// photos: keep full original framing (never crop out family members), cap max edge at 1600px, drop metadata
+// Keep the folder itself intact (remove only stale jpgs) so `astro dev` file watchers never lose track of it.
 await mkdir(outPhotos, { recursive: true });
 await writeFile(path.join(outPhotos, '.gitkeep'), '');
+const keepFiles = new Set([
+  '.gitkeep',
+  ...photos.map((p) => p.out),
+  ...videos.filter((v) => v.cover).map((v) => `cover-${slug(v.cover)}.jpg`),
+]);
+for (const entry of await readdir(outPhotos)) {
+  if (!keepFiles.has(entry)) await rm(path.join(outPhotos, entry), { force: true });
+}
 for (const p of photos) {
-  const img = sharp(path.join(photoDir, p.file)).rotate();
-  const { width, height } = await img.metadata().then((m) => (m.orientation >= 5 ? { width: m.height, height: m.width } : m));
-  const tw = Math.min(width, Math.round(height * 0.8));
-  await img
-    .resize({ width: tw, height: Math.round(tw * 1.25), fit: 'cover', position: POS[p.focus] ?? sharp.strategy.attention })
-    .jpeg({ quality: 90, mozjpeg: true })
+  await sharp(path.join(photoDir, p.file))
+    .rotate()
+    .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+    .jpeg({ quality: 92, mozjpeg: true })
     .toFile(path.join(outPhotos, p.out));
 }
 for (const v of videos) {
