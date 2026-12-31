@@ -1,0 +1,1413 @@
+---
+// Single-admin unified CMS console for enyidianwosu.life/admin/
+// Controls tributes, crisp HD photos (single & sequential batch), YouTube videos (with oEmbed),
+// homepage Bento/featured placement, cms_primary staged cutover, and post-funeral ZIP backups.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Ornament from '../components/Ornament.astro';
+import { person } from '../data/site';
+---
+<BaseLayout title="Admin Console" description={`Family CMS and post-funeral archive controls for ${person.fullName}.`}>
+  <Fragment slot="head">
+    <meta name="robots" content="noindex, nofollow" />
+  </Fragment>
+
+  <header class="section page-head">
+    <div class="container container--narrow section-head">
+      <p class="eyebrow">Single-Admin Control Plane</p>
+      <h1>Memorial CMS &amp; Archive</h1>
+      <Ornament />
+      <p class="lead">
+        Manage every tribute, crisp HD photograph, YouTube video, homepage placement, and downloadable post-funeral backup from one place.
+      </p>
+    </div>
+  </header>
+
+  <div class="container admin-wrap">
+    <!-- Auth Gate -->
+    <section class="panel panel--auth" data-auth-panel>
+      <h2>Unlock Admin Console</h2>
+      <p class="muted">
+        Enter the family admin token (stored only in this browser tab via <code>sessionStorage</code>) or sign in via Cloudflare Zero Trust Access.
+      </p>
+      <form class="auth-form" data-auth-form>
+        <label class="visually-hidden" for="adm-token">Admin token</label>
+        <input id="adm-token" type="password" autocomplete="current-password" placeholder="Enter ADMIN_SECRET token" data-token-input />
+        <button type="submit" class="button" data-unlock-btn>Unlock</button>
+      </form>
+      <p class="status" role="status" aria-live="polite" data-auth-status></p>
+    </section>
+
+    <!-- Main Workspace -->
+    <div class="workspace" data-workspace hidden>
+      <div class="topbar">
+        <div class="topbar__meta">
+          <span class="pill" data-storage-pill>Storage: …</span>
+          <span class="pill" data-counts-pill>Loading…</span>
+        </div>
+        <div class="topbar__actions">
+          <button type="button" class="button button--ghost btn-sm" data-refresh-btn>Refresh</button>
+          <button type="button" class="button button--ghost btn-sm" data-lock-btn>Lock &amp; Sign out</button>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Admin sections">
+        <button type="button" role="tab" class="tab is-active" aria-selected="true" data-tab="tributes">Tributes</button>
+        <button type="button" role="tab" class="tab" aria-selected="false" data-tab="photos">Photos (Batch HD)</button>
+        <button type="button" role="tab" class="tab" aria-selected="false" data-tab="videos">Videos</button>
+        <button type="button" role="tab" class="tab" aria-selected="false" data-tab="archive">Archive &amp; Cutover</button>
+      </nav>
+
+      <!-- TAB 1: TRIBUTES -->
+      <section class="tab-panel" data-panel="tributes">
+        <div class="panel">
+          <div class="split-row">
+            <div>
+              <h2>Public Tribute Submission Form</h2>
+              <p class="muted" data-live-sub-text>Checking status…</p>
+            </div>
+            <button type="button" class="button" data-toggle-live-btn>Enable public form</button>
+          </div>
+        </div>
+
+        <details class="panel panel--collapse">
+          <summary class="panel__summary">+ Add a new tribute directly (publishes approved immediately)</summary>
+          <form class="cms-form" data-create-tribute-form>
+            <div class="form-row">
+              <div class="field">
+                <label for="ct-name">Author name *</label>
+                <input id="ct-name" name="name" type="text" required minlength="2" maxlength="120" placeholder="e.g. Mazi Fidelis Okoro Nwosu" />
+              </div>
+              <div class="field">
+                <label for="ct-relation">Relationship to Mama *</label>
+                <input id="ct-relation" name="relation" type="text" required minlength="2" maxlength="80" placeholder="e.g. First son, Family friend" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="ct-location">Town / city</label>
+                <input id="ct-location" name="location" type="text" maxlength="100" placeholder="e.g. Arochukwu, Lagos" />
+              </div>
+              <div class="field">
+                <label for="ct-person">Family map Person ID (optional)</label>
+                <input id="ct-person" name="person_id" type="text" maxlength="16" placeholder="e.g. P022" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="ct-body">Tribute text *</label>
+              <textarea id="ct-body" name="body" rows="5" required minlength="10" maxlength="6000"></textarea>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="ct-quote">Pull quote for homepage spotlight (optional)</label>
+                <input id="ct-quote" name="pull_quote" type="text" maxlength="240" placeholder="One memorable sentence" />
+              </div>
+              <div class="field">
+                <label for="ct-order">Display order (lower shows first)</label>
+                <input id="ct-order" name="display_order" type="number" value="100" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="ct-file">Optional photograph (writer portrait or shared moment)</label>
+              <input id="ct-file" type="file" accept="image/jpeg,image/png,image/webp" data-ct-file />
+              <p class="hint" data-ct-file-hint></p>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="ct-caption">Photo caption (optional)</label>
+                <input id="ct-caption" name="image_caption" type="text" maxlength="220" />
+              </div>
+              <div class="field">
+                <label for="ct-alt">Photo alt text</label>
+                <input id="ct-alt" name="image_alt" type="text" maxlength="220" />
+              </div>
+            </div>
+            <div class="checks">
+              <label class="check-row"><input type="checkbox" name="featured" value="yes" /> <span>Feature in homepage spotlight</span></label>
+              <label class="check-row"><input type="checkbox" name="avatar_mode" value="yes" /> <span>Display photo as round author headshot (not moment card)</span></label>
+            </div>
+            <div class="actions">
+              <button type="submit" class="button" data-ct-submit>Publish tribute</button>
+              <p class="status" role="status" aria-live="polite" data-ct-status></p>
+            </div>
+          </form>
+        </details>
+
+        <div class="panel">
+          <div class="split-row">
+            <h2>All Tributes</h2>
+            <div class="filter-row" data-tribute-filters>
+              <button type="button" class="pill-btn is-active" data-tfilter="all">All</button>
+              <button type="button" class="pill-btn" data-tfilter="pending">Pending</button>
+              <button type="button" class="pill-btn" data-tfilter="approved">Approved</button>
+              <button type="button" class="pill-btn" data-tfilter="rejected">Rejected</button>
+            </div>
+          </div>
+          <div class="item-list" data-tributes-list></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PHOTOS (BATCH HD) -->
+      <section class="tab-panel" data-panel="photos" hidden>
+        <div class="panel">
+          <h2>Single or Batch HD Photo Upload</h2>
+          <p class="muted">
+            Select 1 or many photos at once. Each photo is encoded sequentially in your browser into a crisp <strong>1920px HD WebP</strong> + fast <strong>640px thumbnail</strong> so faces stay sharp without overloading low-RAM devices or mobile data. Every gallery photo must include Mama Enyidia.
+          </p>
+          <div class="batch-controls">
+            <label class="button" for="batch-files">Choose photo(s)</label>
+            <input id="batch-files" type="file" accept="image/jpeg,image/png,image/webp" multiple class="visually-hidden" data-batch-input />
+            <label class="check-row">
+              <input type="checkbox" data-batch-mama-all />
+              <span>Confirm Mama Enyidia is present in all queued photos</span>
+            </label>
+            <button type="button" class="button" data-batch-upload-btn hidden>Upload queued photos</button>
+            <button type="button" class="button button--ghost btn-sm" data-batch-clear-btn hidden>Clear queue</button>
+          </div>
+          <p class="status" role="status" aria-live="polite" data-batch-status></p>
+          <div class="batch-queue" data-batch-queue></div>
+        </div>
+
+        <div class="panel">
+          <div class="split-row">
+            <h2>Gallery Photo Library</h2>
+            <p class="muted">Toggle <strong>Home Bento</strong> on 4–8 photos to control the homepage Bento grid.</p>
+          </div>
+          <div class="photo-grid" data-photos-list></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: VIDEOS -->
+      <section class="tab-panel" data-panel="videos" hidden>
+        <div class="panel">
+          <h2>Add YouTube Video (Auto HD Thumbnail &amp; Title)</h2>
+          <p class="muted">
+            Paste any YouTube or Shorts link. Real YouTube HD thumbnails (<code>maxresdefault</code> → <code>sddefault</code> → <code>hqdefault</code>) are applied globally with zero mismatched placeholders.
+          </p>
+          <form class="cms-form" data-video-form>
+            <div class="form-row">
+              <div class="field">
+                <label for="av-url">YouTube or Shorts URL *</label>
+                <div class="inline-field">
+                  <input id="av-url" name="youtube_url" type="url" required placeholder="https://youtube.com/shorts/…" data-av-url />
+                  <button type="button" class="button button--ghost btn-sm" data-oembed-btn>Auto-fill</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="av-title">Video title *</label>
+                <input id="av-title" name="title" type="text" required maxlength="160" placeholder="Auto-filled or enter title" data-av-title />
+              </div>
+            </div>
+            <div class="oembed-preview" data-oembed-preview hidden>
+              <img alt="YouTube HD thumbnail preview" data-oembed-thumb />
+              <p class="hint" data-oembed-meta></p>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="av-desc">Short description (optional)</label>
+                <input id="av-desc" name="description" type="text" maxlength="240" />
+              </div>
+              <div class="field">
+                <label for="av-when">When recorded (optional)</label>
+                <input id="av-when" name="when_recorded" type="text" maxlength="80" placeholder="e.g. 2025" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="av-order">Display order</label>
+                <input id="av-order" name="display_order" type="number" value="100" />
+              </div>
+              <div class="field field--bottom">
+                <label class="check-row"><input type="checkbox" name="show_on_home" value="yes" /> <span>Feature on homepage</span></label>
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="button" data-av-btn>Publish video</button>
+              <p class="status" role="status" aria-live="polite" data-av-status></p>
+            </div>
+          </form>
+
+          <details class="sub-collapse">
+            <summary>Batch-add multiple YouTube links (1 URL per line)</summary>
+            <div class="cms-form">
+              <textarea rows="4" placeholder="https://youtube.com/shorts/...\nhttps://youtu.be/..." data-batch-videos-input></textarea>
+              <div class="actions">
+                <button type="button" class="button button--ghost" data-batch-videos-btn>Import video links</button>
+                <p class="status" role="status" aria-live="polite" data-batch-videos-status></p>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="panel">
+          <h2>Published Videos</h2>
+          <div class="item-list" data-videos-list></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: POST-FUNERAL ARCHIVE & CUTOVER -->
+      <section class="tab-panel" data-panel="archive" hidden>
+        <div class="panel">
+          <h2>Post-Funeral Keepsake Archive (Single or Batch ZIP Backup)</h2>
+          <p class="muted">
+            Download a complete, offline-ready backup containing crisp HD photos, a printable HTML Book of Tributes + raw JSON, YouTube video links index, printable SVG genealogy tree, and official burial poster.
+          </p>
+          <div class="checks">
+            <label class="check-row"><input type="checkbox" checked data-zip-photos /> <span>All approved HD photographs + gallery.json</span></label>
+            <label class="check-row"><input type="checkbox" checked data-zip-tributes /> <span>All approved tributes (JSON + printable Memorial Book HTML + attached photos)</span></label>
+            <label class="check-row"><input type="checkbox" checked data-zip-videos /> <span>All video links (JSON + clickable HTML index)</span></label>
+            <label class="check-row"><input type="checkbox" checked data-zip-keepsakes /> <span>Genealogy tree (.svg), burial poster (.jpg), calendar (.ics)</span></label>
+          </div>
+          <div class="actions">
+            <button type="button" class="button" data-zip-btn>Download Full Memorial Archive (.zip)</button>
+            <p class="status" role="status" aria-live="polite" data-zip-status></p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Unified CMS Cutover Switches (<code>cms_primary</code>)</h2>
+          <p class="muted">
+            When OFF, visitors see the original repo items plus any newly added CMS items. After you run <code>npm run migrate:cms</code> and verify every photo, tribute, and video in the tabs above, enable these switches so the website renders 100% from this Admin Console (with zero duplicates).
+          </p>
+          <div class="checks">
+            <label class="check-row"><input type="checkbox" data-primary-photos /> <span><strong>Gallery &amp; Homepage Bento</strong> served 100% from Admin CMS</span></label>
+            <label class="check-row"><input type="checkbox" data-primary-tributes /> <span><strong>Tributes</strong> served 100% from Admin CMS</span></label>
+            <label class="check-row"><input type="checkbox" data-primary-videos /> <span><strong>Videos</strong> served 100% from Admin CMS</span></label>
+          </div>
+          <div class="actions">
+            <button type="button" class="button button--ghost" data-save-primary-btn>Save cutover switches</button>
+            <p class="status" role="status" aria-live="polite" data-primary-status></p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Shared Edit Dialog -->
+  <dialog class="edit-dialog" data-edit-dialog aria-labelledby="edit-dialog-title">
+    <div class="edit-dialog__head">
+      <h2 id="edit-dialog-title" data-edit-title>Edit Item</h2>
+      <button type="button" class="close-btn" data-edit-close aria-label="Close">×</button>
+    </div>
+    <form class="cms-form" data-edit-form>
+      <div data-edit-fields></div>
+      <div class="actions">
+        <button type="submit" class="button" data-edit-save>Save changes</button>
+        <p class="status" role="status" aria-live="polite" data-edit-status></p>
+      </div>
+    </form>
+  </dialog>
+</BaseLayout>
+
+<script>
+  import { prepareHdPhoto, formatKB, type CompressedImage } from '../lib/compress-image';
+  import { downloadArchiveZip } from '../lib/archive-bundle';
+
+  interface AdminState {
+    storageMode: string;
+    submissionsLive: boolean;
+    cmsPrimary: { photos: boolean; tributes: boolean; videos: boolean };
+    tributes: Record<string, any>[];
+    media: Record<string, any>[];
+  }
+
+  const TOKEN_KEY = 'memorial_admin_secret_v2';
+  let token = sessionStorage.getItem(TOKEN_KEY) || '';
+  let state: AdminState = {
+    storageMode: 'r2',
+    submissionsLive: false,
+    cmsPrimary: { photos: false, tributes: false, videos: false },
+    tributes: [],
+    media: [],
+  };
+  let tributeFilter = 'all';
+
+  const authPanel = document.querySelector<HTMLElement>('[data-auth-panel]')!;
+  const authForm = document.querySelector<HTMLFormElement>('[data-auth-form]')!;
+  const tokenInput = document.querySelector<HTMLInputElement>('[data-token-input]')!;
+  const authStatus = document.querySelector<HTMLElement>('[data-auth-status]')!;
+  const workspace = document.querySelector<HTMLElement>('[data-workspace]')!;
+  const storagePill = document.querySelector<HTMLElement>('[data-storage-pill]')!;
+  const countsPill = document.querySelector<HTMLElement>('[data-counts-pill]')!;
+
+  const authHeaders = (): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});
+
+  async function apiJson(payload: Record<string, unknown>) {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  async function apiForm(fd: FormData) {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: fd,
+    });
+    const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  async function loadDashboard(): Promise<boolean> {
+    authStatus.textContent = 'Connecting…';
+    try {
+      const res = await fetch('/api/admin', { headers: authHeaders() });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        authStatus.textContent = data.error || 'Enter your admin token to unlock.';
+        return false;
+      }
+      state = {
+        storageMode: data.storageMode || 'supabase',
+        submissionsLive: Boolean(data.submissionsLive),
+        cmsPrimary: data.cmsPrimary || { photos: false, tributes: false, videos: false },
+        tributes: data.tributes || [],
+        media: data.media || [],
+      };
+      authPanel.hidden = true;
+      workspace.hidden = false;
+      authStatus.textContent = '';
+      renderAll();
+      return true;
+    } catch {
+      authStatus.textContent = 'Could not reach /api/admin. Deploy to Cloudflare Pages or check your network.';
+      return false;
+    }
+  }
+
+  authForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    token = tokenInput.value.trim();
+    if (token) sessionStorage.setItem(TOKEN_KEY, token);
+    const ok = await loadDashboard();
+    if (!ok) {
+      sessionStorage.removeItem(TOKEN_KEY);
+      token = '';
+    }
+  });
+
+  document.querySelector('[data-refresh-btn]')?.addEventListener('click', () => loadDashboard());
+  document.querySelector('[data-lock-btn]')?.addEventListener('click', () => {
+    sessionStorage.removeItem(TOKEN_KEY);
+    token = '';
+    tokenInput.value = '';
+    workspace.hidden = true;
+    authPanel.hidden = false;
+    authStatus.textContent = 'Signed out.';
+  });
+
+  // Auto-attempt unlock if token is in sessionStorage or Cloudflare Access is active
+  if (token) {
+    loadDashboard();
+  } else {
+    fetch('/api/admin')
+      .then((r) => { if (r.ok) loadDashboard(); })
+      .catch(() => {});
+  }
+
+  // ---------- Tabs ----------
+  const tabBtns = [...document.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+  const tabPanels = [...document.querySelectorAll<HTMLElement>('[data-panel]')];
+  for (const btn of tabBtns) {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.tab;
+      for (const b of tabBtns) {
+        const on = b === btn;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', String(on));
+      }
+      for (const p of tabPanels) p.hidden = p.dataset.panel !== target;
+    });
+  }
+
+  // ---------- Render All ----------
+  function renderAll() {
+    const photos = state.media.filter((m) => m.kind === 'photo');
+    const videos = state.media.filter((m) => m.kind === 'video');
+    const pendingCount = state.tributes.filter((t) => t.status === 'pending').length;
+
+    storagePill.textContent =
+      state.storageMode === 'r2' ? 'Storage: Cloudflare R2 (HD)' : 'Storage: Supabase Fallback';
+    countsPill.textContent = `${state.tributes.length} tributes (${pendingCount} pending) · ${photos.length} photos · ${videos.length} videos`;
+
+    const liveText = document.querySelector<HTMLElement>('[data-live-sub-text]')!;
+    const liveBtn = document.querySelector<HTMLButtonElement>('[data-toggle-live-btn]')!;
+    liveText.textContent = state.submissionsLive
+      ? 'OPEN — Visitors can submit tributes online (queued as pending for your approval).'
+      : 'CLOSED — Visitors see WhatsApp and email only.';
+    liveBtn.textContent = state.submissionsLive ? 'Close public form' : 'Enable public form';
+
+    (document.querySelector<HTMLInputElement>('[data-primary-photos]')!).checked = state.cmsPrimary.photos;
+    (document.querySelector<HTMLInputElement>('[data-primary-tributes]')!).checked = state.cmsPrimary.tributes;
+    (document.querySelector<HTMLInputElement>('[data-primary-videos]')!).checked = state.cmsPrimary.videos;
+
+    renderTributes();
+    renderPhotos(photos);
+    renderVideos(videos);
+  }
+
+  // ---------- Tributes Management ----------
+  document.querySelector('[data-toggle-live-btn]')?.addEventListener('click', async () => {
+    try {
+      await apiJson({ action: 'toggle_submissions', enabled: !state.submissionsLive });
+      await loadDashboard();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Update failed');
+    }
+  });
+
+  document.querySelector('[data-tribute-filters]')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement)?.closest<HTMLButtonElement>('[data-tfilter]');
+    if (!btn) return;
+    tributeFilter = btn.dataset.tfilter || 'all';
+    for (const b of document.querySelectorAll('[data-tfilter]')) b.classList.toggle('is-active', b === btn);
+    renderTributes();
+  });
+
+  function renderTributes() {
+    const list = document.querySelector<HTMLElement>('[data-tributes-list]')!;
+    list.replaceChildren();
+    const filtered = state.tributes.filter((t) => tributeFilter === 'all' || t.status === tributeFilter);
+    if (!filtered.length) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = 'No tributes in this view yet.';
+      list.appendChild(p);
+      return;
+    }
+
+    for (const t of filtered) {
+      const card = document.createElement('article');
+      card.className = 'item-card';
+
+      const head = document.createElement('div');
+      head.className = 'item-card__head';
+      const title = document.createElement('strong');
+      title.textContent = `${t.name} — ${t.relation}${t.location ? ` · ${t.location}` : ''}`;
+      const badges = document.createElement('div');
+      badges.className = 'badges';
+      const st = document.createElement('span');
+      st.className = `badge badge--${t.status}`;
+      st.textContent = t.status;
+      badges.appendChild(st);
+      if (t.featured) {
+        const ft = document.createElement('span');
+        ft.className = 'badge badge--gold';
+        ft.textContent = 'featured';
+        badges.appendChild(ft);
+      }
+      const ord = document.createElement('span');
+      ord.className = 'badge';
+      ord.textContent = `#${t.display_order ?? 100}`;
+      badges.appendChild(ord);
+      head.append(title, badges);
+
+      const excerpt = document.createElement('p');
+      excerpt.className = 'item-card__body';
+      excerpt.textContent = t.body.length > 260 ? `${t.body.slice(0, 260)}…` : t.body;
+
+      card.append(head, excerpt);
+
+      if (t.thumbUrl || t.imageUrl) {
+        const img = document.createElement('img');
+        img.className = 'item-card__thumb';
+        img.src = t.thumbUrl || t.imageUrl;
+        img.alt = t.image_alt || t.name;
+        img.loading = 'lazy';
+        card.appendChild(img);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'item-card__actions';
+      const mkBtn = (label: string, fn: () => void, cls = 'btn-xs') => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = cls;
+        b.textContent = label;
+        b.addEventListener('click', fn);
+        return b;
+      };
+
+      if (t.status !== 'approved') {
+        actions.appendChild(mkBtn('Approve', async () => {
+          await apiJson({ action: 'moderate', id: t.id, status: 'approved' });
+          await loadDashboard();
+        }, 'btn-xs btn-xs--ok'));
+      }
+      if (t.status !== 'rejected') {
+        actions.appendChild(mkBtn('Hide / Reject', async () => {
+          await apiJson({ action: 'moderate', id: t.id, status: 'rejected' });
+          await loadDashboard();
+        }));
+      }
+      actions.appendChild(mkBtn(t.featured ? 'Unfeature' : 'Feature on Home', async () => {
+        await apiJson({ action: 'update_tribute', id: t.id, featured: !t.featured });
+        await loadDashboard();
+      }));
+      actions.appendChild(mkBtn('Edit', () => openTributeEditor(t)));
+      actions.appendChild(mkBtn('Delete', async () => {
+        if (!confirm(`Permanently delete tribute by ${t.name}?`)) return;
+        await apiJson({ action: 'delete_tribute', id: t.id });
+        await loadDashboard();
+      }, 'btn-xs btn-xs--danger'));
+
+      card.appendChild(actions);
+      list.appendChild(card);
+    }
+  }
+
+  // Create Tribute directly
+  const ctForm = document.querySelector<HTMLFormElement>('[data-create-tribute-form]')!;
+  const ctFileInput = document.querySelector<HTMLInputElement>('[data-ct-file]')!;
+  const ctFileHint = document.querySelector<HTMLElement>('[data-ct-file-hint]')!;
+  const ctStatus = document.querySelector<HTMLElement>('[data-ct-status]')!;
+  let ctPrepared: CompressedImage | null = null;
+
+  ctFileInput.addEventListener('change', async () => {
+    const f = ctFileInput.files?.[0];
+    if (ctPrepared) URL.revokeObjectURL(ctPrepared.previewUrl);
+    ctPrepared = null;
+    if (!f) { ctFileHint.textContent = ''; return; }
+    ctFileHint.textContent = 'Encoding crisp HD + thumbnail…';
+    try {
+      ctPrepared = await prepareHdPhoto(f, { maxEdge: 1600 });
+      ctFileHint.textContent = `Ready: ${ctPrepared.width}×${ctPrepared.height} (${formatKB(ctPrepared.compressedBytes)} HD + ${formatKB(ctPrepared.thumbBytes)} thumb)`;
+    } catch (err) {
+      ctFileHint.textContent = err instanceof Error ? err.message : 'Could not prepare image.';
+    }
+  });
+
+  ctForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = ctForm.querySelector<HTMLButtonElement>('[data-ct-submit]')!;
+    btn.disabled = true;
+    ctStatus.textContent = 'Publishing…';
+    try {
+      const fd = new FormData(ctForm);
+      fd.set('action', 'create_tribute');
+      if (ctPrepared) {
+        fd.set('image', ctPrepared.file, ctPrepared.file.name);
+        fd.set('thumb', ctPrepared.thumbFile, ctPrepared.thumbFile.name);
+        fd.set('image_width', String(ctPrepared.width));
+        fd.set('image_height', String(ctPrepared.height));
+      }
+      await apiForm(fd);
+      ctForm.reset();
+      ctPrepared = null;
+      ctFileHint.textContent = '';
+      ctStatus.textContent = 'Tribute published.';
+      await loadDashboard();
+    } catch (err) {
+      ctStatus.textContent = err instanceof Error ? err.message : 'Publish failed.';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // ---------- Photos: Sequential Batch HD Uploader ----------
+  interface QueuedPhoto {
+    id: string;
+    rawFile: File;
+    prepared: CompressedImage | null;
+    caption: string;
+    alt: string;
+    era: string;
+    showOnHome: boolean;
+    mamaPresent: boolean;
+    status: 'preparing' | 'ready' | 'uploading' | 'done' | 'error';
+    error?: string;
+  }
+
+  let batchQueue: QueuedPhoto[] = [];
+  const batchInput = document.querySelector<HTMLInputElement>('[data-batch-input]')!;
+  const batchMamaAll = document.querySelector<HTMLInputElement>('[data-batch-mama-all]')!;
+  const batchUploadBtn = document.querySelector<HTMLButtonElement>('[data-batch-upload-btn]')!;
+  const batchClearBtn = document.querySelector<HTMLButtonElement>('[data-batch-clear-btn]')!;
+  const batchStatus = document.querySelector<HTMLElement>('[data-batch-status]')!;
+  const batchQueueEl = document.querySelector<HTMLElement>('[data-batch-queue]')!;
+
+  function renderBatchQueue() {
+    batchQueueEl.replaceChildren();
+    const hasItems = batchQueue.length > 0;
+    batchUploadBtn.hidden = !hasItems;
+    batchClearBtn.hidden = !hasItems;
+    const readyCount = batchQueue.filter((q) => q.status === 'ready' || q.status === 'error').length;
+    batchUploadBtn.textContent = `Upload ${readyCount} queued photo${readyCount === 1 ? '' : 's'}`;
+    batchUploadBtn.disabled = readyCount === 0;
+
+    for (const item of batchQueue) {
+      const card = document.createElement('div');
+      card.className = `queue-card queue-card--${item.status}`;
+
+      const img = document.createElement('img');
+      img.className = 'queue-card__img';
+      if (item.prepared) img.src = item.prepared.previewUrl;
+      img.alt = item.caption;
+
+      const body = document.createElement('div');
+      body.className = 'queue-card__body';
+
+      const capIn = document.createElement('input');
+      capIn.type = 'text';
+      capIn.placeholder = 'Caption / title *';
+      capIn.value = item.caption;
+      capIn.addEventListener('input', () => { item.caption = capIn.value; });
+
+      const eraIn = document.createElement('input');
+      eraIn.type = 'text';
+      eraIn.placeholder = 'Year / era (optional)';
+      eraIn.value = item.era;
+      eraIn.addEventListener('input', () => { item.era = eraIn.value; });
+
+      const meta = document.createElement('p');
+      meta.className = 'hint';
+      meta.textContent = item.error
+        ? `Error: ${item.error}`
+        : item.status === 'done'
+          ? 'Uploaded to gallery.'
+          : item.status === 'uploading'
+            ? 'Uploading crisp HD + thumb…'
+            : item.prepared
+              ? `${item.prepared.width}×${item.prepared.height} · ${formatKB(item.prepared.compressedBytes)} HD + ${formatKB(item.prepared.thumbBytes)} thumb`
+              : 'Encoding…';
+
+      const flags = document.createElement('div');
+      flags.className = 'checks';
+      const mamaLbl = document.createElement('label');
+      mamaLbl.className = 'check-row';
+      const mamaCb = document.createElement('input');
+      mamaCb.type = 'checkbox';
+      mamaCb.checked = item.mamaPresent;
+      mamaCb.addEventListener('change', () => { item.mamaPresent = mamaCb.checked; });
+      mamaLbl.append(mamaCb, document.createTextNode(' Mama present'));
+
+      const homeLbl = document.createElement('label');
+      homeLbl.className = 'check-row';
+      const homeCb = document.createElement('input');
+      homeCb.type = 'checkbox';
+      homeCb.checked = item.showOnHome;
+      homeCb.addEventListener('change', () => { item.showOnHome = homeCb.checked; });
+      homeLbl.append(homeCb, document.createTextNode(' Pin to Home Bento'));
+
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'btn-xs';
+      rmBtn.textContent = 'Remove';
+      rmBtn.addEventListener('click', () => {
+        if (item.prepared) URL.revokeObjectURL(item.prepared.previewUrl);
+        batchQueue = batchQueue.filter((q) => q.id !== item.id);
+        renderBatchQueue();
+      });
+
+      flags.append(mamaLbl, homeLbl, rmBtn);
+      body.append(capIn, eraIn, meta, flags);
+      card.append(img, body);
+      batchQueueEl.appendChild(card);
+    }
+  }
+
+  batchMamaAll.addEventListener('change', () => {
+    for (const q of batchQueue) q.mamaPresent = batchMamaAll.checked;
+    renderBatchQueue();
+  });
+
+  batchInput.addEventListener('change', async () => {
+    const files = [...(batchInput.files || [])];
+    batchInput.value = '';
+    if (!files.length) return;
+    batchStatus.textContent = `Preparing ${files.length} photo(s) sequentially…`;
+
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const baseCaption = f.name
+        .replace(/\.[^.]+$/, '')
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+        .slice(0, 120);
+      const item: QueuedPhoto = {
+        id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+        rawFile: f,
+        prepared: null,
+        caption: baseCaption,
+        alt: baseCaption,
+        era: '',
+        showOnHome: false,
+        mamaPresent: batchMamaAll.checked,
+        status: 'preparing',
+      };
+      batchQueue.push(item);
+      renderBatchQueue();
+      batchStatus.textContent = `Encoding photo ${i + 1} of ${files.length} (${f.name})…`;
+      try {
+        item.prepared = await prepareHdPhoto(f);
+        item.status = 'ready';
+      } catch (err) {
+        item.status = 'error';
+        item.error = err instanceof Error ? err.message : 'Encoding failed';
+      }
+      renderBatchQueue();
+    }
+    batchStatus.textContent = `Queued ${batchQueue.length} photo(s). Review captions, confirm Mama is present, then click Upload.`;
+  });
+
+  batchClearBtn.addEventListener('click', () => {
+    for (const q of batchQueue) if (q.prepared) URL.revokeObjectURL(q.prepared.previewUrl);
+    batchQueue = [];
+    batchStatus.textContent = '';
+    renderBatchQueue();
+  });
+
+  batchUploadBtn.addEventListener('click', async () => {
+    const pending = batchQueue.filter((q) => q.status === 'ready' || q.status === 'error');
+    if (!pending.length) return;
+    batchUploadBtn.disabled = true;
+    let okCount = 0;
+    let failCount = 0;
+
+    for (let i = 0; i < pending.length; i++) {
+      const item = pending[i];
+      if (!item.prepared) { failCount++; continue; }
+      if (!item.mamaPresent) {
+        item.status = 'error';
+        item.error = 'Confirm Mama Enyidia is present first.';
+        failCount++;
+        renderBatchQueue();
+        continue;
+      }
+      item.status = 'uploading';
+      item.error = undefined;
+      renderBatchQueue();
+      batchStatus.textContent = `Uploading ${i + 1} of ${pending.length}: ${item.caption}…`;
+
+      try {
+        const fd = new FormData();
+        fd.set('action', 'upload_photo');
+        fd.set('title', item.caption.trim() || 'Mama Enyidia');
+        fd.set('caption', item.caption.trim() || 'Mama Enyidia');
+        fd.set('alt', item.alt.trim() || item.caption.trim() || 'Photograph of Mama Enyidia');
+        if (item.era.trim()) fd.set('when_recorded', item.era.trim());
+        fd.set('mama_present', 'yes');
+        if (item.showOnHome) fd.set('show_on_home', 'yes');
+        fd.set('image', item.prepared.file, item.prepared.file.name);
+        fd.set('thumb', item.prepared.thumbFile, item.prepared.thumbFile.name);
+        fd.set('image_width', String(item.prepared.width));
+        fd.set('image_height', String(item.prepared.height));
+        await apiForm(fd);
+        item.status = 'done';
+        okCount++;
+      } catch (err) {
+        item.status = 'error';
+        item.error = err instanceof Error ? err.message : 'Upload failed';
+        failCount++;
+      }
+      renderBatchQueue();
+    }
+
+    batchStatus.textContent = failCount
+      ? `Uploaded ${okCount}. ${failCount} failed — fix any warning and click Upload again to retry.`
+      : `All ${okCount} HD photo(s) uploaded to the gallery.`;
+    await loadDashboard();
+  });
+
+  function renderPhotos(photos: Record<string, any>[]) {
+    const list = document.querySelector<HTMLElement>('[data-photos-list]')!;
+    list.replaceChildren();
+    if (!photos.length) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = 'No CMS photos yet. Upload above or run `npm run migrate:cms` to import existing gallery photos.';
+      list.appendChild(p);
+      return;
+    }
+
+    for (const p of photos) {
+      const card = document.createElement('article');
+      card.className = 'photo-card';
+      const img = document.createElement('img');
+      img.src = p.thumbUrl || p.hdUrl || '';
+      img.alt = p.alt || p.title;
+      img.loading = 'lazy';
+
+      const body = document.createElement('div');
+      body.className = 'photo-card__body';
+      const cap = document.createElement('strong');
+      cap.textContent = p.caption || p.title;
+      const meta = document.createElement('p');
+      meta.className = 'hint';
+      meta.textContent = `#${p.display_order ?? 100}${p.when_recorded ? ` · ${p.when_recorded}` : ''}${p.width ? ` · ${p.width}×${p.height}` : ''}`;
+
+      const actions = document.createElement('div');
+      actions.className = 'item-card__actions';
+
+      const homeBtn = document.createElement('button');
+      homeBtn.type = 'button';
+      homeBtn.className = p.show_on_home ? 'btn-xs btn-xs--ok' : 'btn-xs';
+      homeBtn.textContent = p.show_on_home ? '★ Home Bento' : 'Pin to Home';
+      homeBtn.addEventListener('click', async () => {
+        await apiJson({ action: 'update_media', id: p.id, show_on_home: !p.show_on_home });
+        await loadDashboard();
+      });
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn-xs';
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', () => openMediaEditor(p));
+
+      const dlA = document.createElement('a');
+      dlA.className = 'btn-xs';
+      dlA.href = p.hdUrl ? (p.hdUrl.includes('/api/media-file/') ? `${p.hdUrl}?download=1` : p.hdUrl) : '#';
+      dlA.download = `${(p.slug || p.id).slice(0, 40)}.webp`;
+      dlA.textContent = 'HD ↓';
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-xs btn-xs--danger';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', async () => {
+        if (!confirm(`Permanently delete "${p.caption || p.title}" and remove its HD file from storage?`)) return;
+        await apiJson({ action: 'delete_media', id: p.id });
+        await loadDashboard();
+      });
+
+      actions.append(homeBtn, editBtn, dlA, delBtn);
+      body.append(cap, meta, actions);
+      card.append(img, body);
+      list.appendChild(card);
+    }
+  }
+
+  // ---------- Videos Management + Auto oEmbed ----------
+  const videoForm = document.querySelector<HTMLFormElement>('[data-video-form]')!;
+  const avUrl = document.querySelector<HTMLInputElement>('[data-av-url]')!;
+  const avTitle = document.querySelector<HTMLInputElement>('[data-av-title]')!;
+  const avStatus = document.querySelector<HTMLElement>('[data-av-status]')!;
+  const oembedBtn = document.querySelector<HTMLButtonElement>('[data-oembed-btn]')!;
+  const oembedPreview = document.querySelector<HTMLElement>('[data-oembed-preview]')!;
+  const oembedThumb = document.querySelector<HTMLImageElement>('[data-oembed-thumb]')!;
+  const oembedMeta = document.querySelector<HTMLElement>('[data-oembed-meta]')!;
+
+  async function lookupOembed() {
+    const u = avUrl.value.trim();
+    if (!u) return;
+    oembedBtn.disabled = true;
+    avStatus.textContent = 'Fetching YouTube title & HD thumbnail…';
+    try {
+      const res = await fetch(`/api/admin?oembed=${encodeURIComponent(u)}`, { headers: authHeaders() });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not look up YouTube link');
+      if (data.title && !avTitle.value.trim()) avTitle.value = data.title;
+      oembedThumb.src = data.thumbnail;
+      oembedMeta.textContent = `${data.title || data.id}${data.author ? ` · ${data.author}` : ''}`;
+      oembedPreview.hidden = false;
+      avStatus.textContent = 'YouTube metadata loaded.';
+    } catch (err) {
+      avStatus.textContent = err instanceof Error ? err.message : 'Lookup failed.';
+    } finally {
+      oembedBtn.disabled = false;
+    }
+  }
+
+  oembedBtn.addEventListener('click', lookupOembed);
+  avUrl.addEventListener('blur', () => {
+    if (avUrl.value.trim() && !avTitle.value.trim()) lookupOembed();
+  });
+
+  videoForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(videoForm);
+    avStatus.textContent = 'Publishing…';
+    try {
+      await apiJson({
+        action: 'add_video',
+        youtube_url: String(fd.get('youtube_url') || ''),
+        title: String(fd.get('title') || ''),
+        description: String(fd.get('description') || ''),
+        when_recorded: String(fd.get('when_recorded') || ''),
+        display_order: Number(fd.get('display_order')) || 100,
+        show_on_home: fd.get('show_on_home') === 'yes',
+      });
+      videoForm.reset();
+      oembedPreview.hidden = true;
+      avStatus.textContent = 'Video published.';
+      await loadDashboard();
+    } catch (err) {
+      avStatus.textContent = err instanceof Error ? err.message : 'Failed to save video.';
+    }
+  });
+
+  document.querySelector('[data-batch-videos-btn]')?.addEventListener('click', async () => {
+    const input = document.querySelector<HTMLTextAreaElement>('[data-batch-videos-input]')!;
+    const st = document.querySelector<HTMLElement>('[data-batch-videos-status]')!;
+    const urls = input.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (!urls.length) { st.textContent = 'Paste at least one YouTube link.'; return; }
+    st.textContent = `Importing ${urls.length} link(s)…`;
+    try {
+      const data = await apiJson({ action: 'batch_add_videos', urls });
+      const ok = (data.results || []).filter((r: any) => r.ok).length;
+      const fail = (data.results || []).length - ok;
+      input.value = '';
+      st.textContent = fail ? `Imported ${ok} video(s); ${fail} invalid link(s) skipped.` : `Imported ${ok} video(s).`;
+      await loadDashboard();
+    } catch (err) {
+      st.textContent = err instanceof Error ? err.message : 'Import failed.';
+    }
+  });
+
+  function renderVideos(videos: Record<string, any>[]) {
+    const list = document.querySelector<HTMLElement>('[data-videos-list]')!;
+    list.replaceChildren();
+    if (!videos.length) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = 'No CMS videos yet.';
+      list.appendChild(p);
+      return;
+    }
+
+    for (const v of videos) {
+      const card = document.createElement('article');
+      card.className = 'item-card item-card--video';
+
+      const img = document.createElement('img');
+      img.className = 'video-thumb';
+      img.src = `https://i.ytimg.com/vi/${encodeURIComponent(v.youtube_id)}/hqdefault.jpg`;
+      img.alt = v.title;
+      img.loading = 'lazy';
+
+      const info = document.createElement('div');
+      const title = document.createElement('strong');
+      title.textContent = v.title;
+      const meta = document.createElement('p');
+      meta.className = 'hint';
+      meta.textContent = `ID: ${v.youtube_id} · #${v.display_order ?? 100}${v.when_recorded ? ` · ${v.when_recorded}` : ''}`;
+
+      const actions = document.createElement('div');
+      actions.className = 'item-card__actions';
+
+      const homeBtn = document.createElement('button');
+      homeBtn.type = 'button';
+      homeBtn.className = v.show_on_home ? 'btn-xs btn-xs--ok' : 'btn-xs';
+      homeBtn.textContent = v.show_on_home ? '★ On Home' : 'Feature on Home';
+      homeBtn.addEventListener('click', async () => {
+        await apiJson({ action: 'update_media', id: v.id, show_on_home: !v.show_on_home });
+        await loadDashboard();
+      });
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'btn-xs';
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', () => openMediaEditor(v));
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn-xs btn-xs--danger';
+      delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', async () => {
+        if (!confirm(`Delete video "${v.title}"?`)) return;
+        await apiJson({ action: 'delete_media', id: v.id });
+        await loadDashboard();
+      });
+
+      actions.append(homeBtn, editBtn, delBtn);
+      info.append(title, meta, actions);
+      card.append(img, info);
+      list.appendChild(card);
+    }
+  }
+
+  // ---------- Shared Edit Dialog ----------
+  const editDialog = document.querySelector<HTMLDialogElement>('[data-edit-dialog]')!;
+  const editTitle = document.querySelector<HTMLElement>('[data-edit-title]')!;
+  const editFields = document.querySelector<HTMLElement>('[data-edit-fields]')!;
+  const editForm = document.querySelector<HTMLFormElement>('[data-edit-form]')!;
+  const editStatus = document.querySelector<HTMLElement>('[data-edit-status]')!;
+  let activeEditSubmit: ((fd: FormData) => Promise<void>) | null = null;
+
+  document.querySelector('[data-edit-close]')?.addEventListener('click', () => editDialog.close());
+
+  function addField(labelText: string, name: string, value: string, type: 'text' | 'number' | 'textarea' | 'select' = 'text', options?: string[]) {
+    const wrap = document.createElement('div');
+    wrap.className = 'field';
+    const lbl = document.createElement('label');
+    lbl.textContent = labelText;
+    let ctrl: HTMLElement;
+    if (type === 'textarea') {
+      const ta = document.createElement('textarea');
+      ta.name = name;
+      ta.rows = 6;
+      ta.value = value;
+      ctrl = ta;
+    } else if (type === 'select' && options) {
+      const sel = document.createElement('select');
+      sel.name = name;
+      for (const o of options) {
+        const opt = document.createElement('option');
+        opt.value = o;
+        opt.textContent = o;
+        if (o === value) opt.selected = true;
+        sel.appendChild(opt);
+      }
+      ctrl = sel;
+    } else {
+      const inp = document.createElement('input');
+      inp.type = type;
+      inp.name = name;
+      inp.value = value;
+      ctrl = inp;
+    }
+    wrap.append(lbl, ctrl);
+    editFields.appendChild(wrap);
+  }
+
+  function openTributeEditor(t: Record<string, any>) {
+    editTitle.textContent = `Edit Tribute — ${t.name}`;
+    editFields.replaceChildren();
+    editStatus.textContent = '';
+    addField('Name', 'name', t.name || '');
+    addField('Relationship', 'relation', t.relation || '');
+    addField('Location', 'location', t.location || '');
+    addField('Tribute text', 'body', t.body || '', 'textarea');
+    addField('Pull quote', 'pull_quote', t.pull_quote || '');
+    addField('Family map Person ID', 'person_id', t.person_id || '');
+    addField('Photo caption', 'image_caption', t.image_caption || '');
+    addField('Display order', 'display_order', String(t.display_order ?? 100), 'number');
+    addField('Status', 'status', t.status || 'approved', 'select', ['approved', 'pending', 'rejected']);
+
+    activeEditSubmit = async (fd) => {
+      await apiJson({
+        action: 'update_tribute',
+        id: t.id,
+        name: String(fd.get('name') || ''),
+        relation: String(fd.get('relation') || ''),
+        location: String(fd.get('location') || ''),
+        body: String(fd.get('body') || ''),
+        pull_quote: String(fd.get('pull_quote') || ''),
+        person_id: String(fd.get('person_id') || ''),
+        image_caption: String(fd.get('image_caption') || ''),
+        display_order: Number(fd.get('display_order')) || 100,
+        status: String(fd.get('status') || 'approved'),
+      });
+    };
+    editDialog.showModal();
+  }
+
+  function openMediaEditor(m: Record<string, any>) {
+    editTitle.textContent = `Edit ${m.kind === 'video' ? 'Video' : 'Photograph'}`;
+    editFields.replaceChildren();
+    editStatus.textContent = '';
+    addField('Title', 'title', m.title || '');
+    addField(m.kind === 'video' ? 'Description' : 'Caption', 'caption', m.caption || '');
+    if (m.kind === 'photo') addField('Alt description', 'alt', m.alt || '');
+    if (m.kind === 'video') addField('YouTube URL or ID', 'youtube_url', m.youtube_id || '');
+    addField('Year / Era', 'when_recorded', m.when_recorded || '');
+    addField('Display order', 'display_order', String(m.display_order ?? 100), 'number');
+    addField('Status', 'status', m.status || 'approved', 'select', ['approved', 'pending', 'rejected']);
+
+    activeEditSubmit = async (fd) => {
+      await apiJson({
+        action: 'update_media',
+        id: m.id,
+        title: String(fd.get('title') || ''),
+        caption: String(fd.get('caption') || ''),
+        ...(m.kind === 'photo' ? { alt: String(fd.get('alt') || '') } : {}),
+        ...(m.kind === 'video' ? { youtube_url: String(fd.get('youtube_url') || '') } : {}),
+        when_recorded: String(fd.get('when_recorded') || ''),
+        display_order: Number(fd.get('display_order')) || 100,
+        status: String(fd.get('status') || 'approved'),
+      });
+    };
+    editDialog.showModal();
+  }
+
+  editForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeEditSubmit) return;
+    editStatus.textContent = 'Saving…';
+    try {
+      await activeEditSubmit(new FormData(editForm));
+      editDialog.close();
+      await loadDashboard();
+    } catch (err) {
+      editStatus.textContent = err instanceof Error ? err.message : 'Save failed.';
+    }
+  });
+
+  // ---------- Archive ZIP & Cutover Switches ----------
+  document.querySelector('[data-zip-btn]')?.addEventListener('click', async () => {
+    const btn = document.querySelector<HTMLButtonElement>('[data-zip-btn]')!;
+    const st = document.querySelector<HTMLElement>('[data-zip-status]')!;
+    btn.disabled = true;
+    try {
+      const photos = state.media
+        .filter((m) => m.kind === 'photo' && m.status === 'approved' && m.hdUrl)
+        .map((m) => ({
+          id: m.id,
+          caption: m.caption || m.title,
+          alt: m.alt || m.title,
+          era: m.when_recorded,
+          hdUrl: m.hdUrl,
+        }));
+      const tributes = state.tributes
+        .filter((t) => t.status === 'approved')
+        .map((t) => ({
+          id: t.id,
+          name: t.name,
+          relation: t.relation,
+          location: t.location,
+          body: t.body,
+          pullQuote: t.pull_quote,
+          imageUrl: t.imageUrl,
+          imageCaption: t.image_caption,
+          createdAt: t.created_at,
+        }));
+      const videos = state.media
+        .filter((m) => m.kind === 'video' && m.status === 'approved' && m.youtube_id)
+        .map((m) => ({
+          id: m.youtube_id,
+          title: m.title,
+          description: [m.caption, m.when_recorded].filter(Boolean).join(' · ') || undefined,
+          when: m.when_recorded || '',
+        }));
+
+      const res = await downloadArchiveZip({
+        includePhotos: (document.querySelector<HTMLInputElement>('[data-zip-photos]')!).checked,
+        includeTributes: (document.querySelector<HTMLInputElement>('[data-zip-tributes]')!).checked,
+        includeVideos: (document.querySelector<HTMLInputElement>('[data-zip-videos]')!).checked,
+        includeKeepsakes: (document.querySelector<HTMLInputElement>('[data-zip-keepsakes]')!).checked,
+        photos,
+        tributes,
+        videos,
+        onProgress: (msg) => { st.textContent = msg; },
+      });
+      st.textContent = res.failed
+        ? `Downloaded ${res.filename} (${res.files} files; ${res.failed} skipped).`
+        : `Downloaded ${res.filename} (${res.files} files).`;
+    } catch (err) {
+      st.textContent = err instanceof Error ? err.message : 'Archive build failed.';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.querySelector('[data-save-primary-btn]')?.addEventListener('click', async () => {
+    const st = document.querySelector<HTMLElement>('[data-primary-status]')!;
+    st.textContent = 'Saving…';
+    try {
+      await apiJson({
+        action: 'set_cms_primary',
+        photos: (document.querySelector<HTMLInputElement>('[data-primary-photos]')!).checked,
+        tributes: (document.querySelector<HTMLInputElement>('[data-primary-tributes]')!).checked,
+        videos: (document.querySelector<HTMLInputElement>('[data-primary-videos]')!).checked,
+      });
+      st.textContent = 'Cutover switches saved.';
+      await loadDashboard();
+    } catch (err) {
+      st.textContent = err instanceof Error ? err.message : 'Save failed.';
+    }
+  });
+</script>
+
+<style>
+  .page-head { padding-bottom: var(--space-m); }
+  .lead, .muted { color: var(--ink-soft); }
+  .lead { max-width: 56ch; }
+  .admin-wrap { padding-bottom: var(--space-xl); display: grid; gap: var(--space-m); }
+
+  .panel {
+    background: #fffdf9;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: var(--space-m);
+    box-shadow: var(--shadow);
+    display: grid;
+    gap: var(--space-s);
+  }
+  .panel--auth { max-width: 38rem; margin-inline: auto; width: 100%; }
+  .panel__summary { font-family: var(--font-head); font-size: var(--step-1); font-weight: 600; color: var(--navy); cursor: pointer; }
+  .sub-collapse { border-top: 1px solid var(--line); padding-top: var(--space-s); margin-top: var(--space-xs); }
+  .sub-collapse summary { font-weight: 600; color: var(--navy); cursor: pointer; }
+
+  .auth-form { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+  .auth-form input { flex: 1 1 16rem; }
+
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-s);
+  }
+  .topbar__meta, .topbar__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
+  .pill {
+    padding: 0.3rem 0.75rem;
+    border-radius: 999px;
+    background: var(--paper-deep);
+    color: var(--navy);
+    font-size: var(--step--1);
+    font-weight: 600;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 0.5rem;
+  }
+  .tab {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--ivory);
+    color: var(--navy);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tab.is-active { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .tab-panel { display: grid; gap: var(--space-m); }
+  .tab-panel[hidden] { display: none; }
+
+  .split-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-s); }
+  .filter-row { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .pill-btn {
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #fff;
+    font-size: var(--step--1);
+    cursor: pointer;
+  }
+  .pill-btn.is-active { background: var(--navy); border-color: var(--navy); color: #fff; }
+
+  .cms-form { display: grid; gap: var(--space-s); margin-top: var(--space-xs); }
+  .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-s); }
+  .field { display: grid; gap: 0.3rem; }
+  .field--bottom { align-content: end; }
+  .field label { font-size: var(--step--1); font-weight: 600; color: var(--navy); }
+  .inline-field { display: flex; gap: 0.4rem; }
+  .inline-field input { flex: 1 1 auto; }
+
+  input[type="text"], input[type="url"], input[type="password"], input[type="number"], textarea, select {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: calc(var(--radius) - 2px);
+    background: #fff;
+    font: inherit;
+    color: var(--ink);
+  }
+  .checks { display: flex; flex-wrap: wrap; gap: var(--space-s); align-items: center; }
+  .check-row { display: inline-flex; align-items: center; gap: 0.45rem; font-size: var(--step--1); cursor: pointer; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
+  .status, .hint { font-size: var(--step--1); color: var(--ink-soft); margin: 0; }
+  .btn-sm { padding: 0.45rem 0.85rem; font-size: var(--step--1); }
+
+  .oembed-preview { display: flex; gap: var(--space-s); align-items: center; padding: var(--space-xs); background: var(--paper); border-radius: var(--radius); }
+  .oembed-preview img { width: 140px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; }
+
+  .batch-controls { display: flex; flex-wrap: wrap; gap: var(--space-s); align-items: center; }
+  .batch-queue { display: grid; gap: var(--space-s); }
+  :global(.queue-card) {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: var(--space-s);
+    padding: var(--space-xs);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+  }
+  :global(.queue-card--done) { border-color: #2e7d32; background: #f2f9f2; }
+  :global(.queue-card--error) { border-color: var(--wine); background: #fdf3f4; }
+  :global(.queue-card__img) { width: 96px; height: 96px; object-fit: cover; border-radius: 4px; background: var(--paper-deep); }
+  :global(.queue-card__body) { display: grid; gap: 0.4rem; }
+
+  .item-list { display: grid; gap: var(--space-s); }
+  :global(.item-card) {
+    display: grid;
+    gap: 0.5rem;
+    padding: var(--space-s);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--ivory);
+  }
+  :global(.item-card--video) { grid-template-columns: 140px 1fr; align-items: start; }
+  :global(.video-thumb) { width: 140px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; background: var(--navy-deep); }
+  :global(.item-card__head) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4rem; align-items: center; }
+  :global(.item-card__body) { margin: 0; font-size: var(--step--1); color: var(--ink-soft); }
+  :global(.item-card__thumb) { width: 96px; height: 96px; object-fit: cover; border-radius: 6px; }
+  :global(.item-card__actions) { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem; }
+  :global(.badges) { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+  :global(.badge) {
+    font-size: 0.75rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: var(--paper-deep);
+    color: var(--ink);
+    text-transform: capitalize;
+  }
+  :global(.badge--approved) { background: #e3f3e6; color: #1f5e2c; }
+  :global(.badge--pending) { background: #fff3d6; color: #7a4b00; }
+  :global(.badge--rejected) { background: #fae2e5; color: var(--wine); }
+  :global(.badge--gold) { background: #f5ebd1; color: #6e4f12; }
+
+  .photo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: var(--space-s);
+  }
+  :global(.photo-card) {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--ivory);
+    display: flex;
+    flex-direction: column;
+  }
+  :global(.photo-card img) {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    object-position: 50% 25%;
+    background: var(--paper-deep);
+  }
+  :global(.photo-card__body) { padding: var(--space-xs); display: grid; gap: 0.35rem; margin-top: auto; }
+
+  :global(.btn-xs) {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.3rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--navy);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  :global(.btn-xs:hover) { background: var(--paper-deep); }
+  :global(.btn-xs--ok) { background: #e3f3e6; border-color: #96c79f; color: #1b5727; }
+  :global(.btn-xs--danger) { border-color: #dfb2b7; color: var(--wine); }
+  :global(.btn-xs--danger:hover) { background: #fae2e5; }
+
+  .edit-dialog {
+    width: min(94vw, 38rem);
+    max-height: 90dvh;
+    margin: auto;
+    padding: var(--space-m);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: #fffdf9;
+    box-shadow: 0 24px 64px rgb(15 23 45 / 40%);
+  }
+  .edit-dialog::backdrop { background: rgb(15 23 45 / 60%); }
+  .edit-dialog__head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-s); margin-bottom: var(--space-s); }
+  .close-btn { border: 0; background: transparent; font-size: 1.75rem; line-height: 1; cursor: pointer; color: var(--ink-soft); }
+</style>

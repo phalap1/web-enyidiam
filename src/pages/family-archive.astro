@@ -1,43 +1,92 @@
 ---
-// Family archive & downloads door. Protect `/family-archive*` and `/family-tree.svg`
-// at the edge with Cloudflare Zero Trust Access (free up to 50 approved emails)
-// and/or link a Restricted Google Drive folder via `archive_drive_url` in website-details.xlsx.
+// Post-funeral Family Archive & Keepsake Downloads door (/family-archive/).
+// Offers single-item HD downloads AND a one-click Batch ZIP Archive (HD photos,
+// printable Memorial Book of Tributes, video links index, genealogy tree SVG, burial poster).
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Ornament from '../components/Ornament.astro';
 import { getImage } from 'astro:assets';
 import { archive, person } from '../data/site';
 import { photos } from '../data/gallery';
+import { videos } from '../data/videos';
+import { getTributes } from '../lib/tributes';
 import { people, marriages } from '../lib/family';
 import { url } from '../lib/url';
 
-const downloads = await Promise.all(
+const staticDownloads = await Promise.all(
   photos.map(async (p, i) => {
-    const full = await getImage({ src: p.src, format: 'jpg', quality: 92 });
-    const thumb = await getImage({ src: p.src, width: 320, format: 'webp', quality: 72 });
+    const full = await getImage({ src: p.src, width: Math.min(1920, p.src.width), format: 'webp', quality: 88 });
+    const thumb = await getImage({ src: p.src, width: 400, format: 'webp', quality: 76 });
     const slug = (p.caption ?? `photo-${i + 1}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    return { caption: p.caption ?? p.alt, alt: p.alt, full: full.src, thumb: thumb.src, file: `nne-omereoha-${slug}.jpg` };
+    return {
+      caption: p.caption ?? p.alt,
+      alt: p.alt,
+      era: p.era ?? null,
+      hdUrl: full.src,
+      thumbUrl: thumb.src,
+      file: `nne-omereoha-${slug}.webp`,
+    };
   }),
 );
+
+const staticTributes = (await getTributes()).map((t) => ({
+  id: t.id,
+  name: t.data.name,
+  relation: t.data.relation,
+  location: t.data.location ?? null,
+  body: t.body ?? '',
+  pullQuote: t.data.pullQuote ?? null,
+}));
+
+const staticVideos = videos.map((v) => ({
+  id: v.id,
+  title: v.title,
+  description: v.description,
+}));
+
+const fallbackSeed = JSON.stringify({
+  photos: staticDownloads,
+  tributes: staticTributes,
+  videos: staticVideos,
+});
 ---
-<BaseLayout title="Family Archive" description={`Approved family downloads for ${person.fullName}: printable genealogy tree, burial poster, and HD photographs.`}>
+<BaseLayout title="Family Archive" description={`Post-funeral keepsake archive for ${person.fullName}: printable genealogy tree, burial poster, tributes book, videos, and HD photographs.`}>
   <Fragment slot="head">
     <meta name="robots" content="noindex, nofollow" />
   </Fragment>
 
   <header class="section page-head">
     <div class="container container--narrow section-head">
-      <p class="eyebrow">Approved Family Archive</p>
-      <h1>Family tree &amp; HD downloads</h1>
+      <p class="eyebrow">Post-Funeral Keepsake Archive</p>
+      <h1>Family archive &amp; HD downloads</h1>
       <Ornament />
       <p class="lead">
-        Printable keepsakes and full-resolution files for family members of {person.fullName}.
+        Safe post-funeral save point for family members of {person.fullName} — download any photograph individually in crisp HD or bundle the full memorial archive into a single ZIP file.
       </p>
     </div>
   </header>
 
-  <section class="section section--paper" aria-labelledby="tree-dl-title">
+  <section class="section section--paper" aria-labelledby="batch-zip-title">
     <div class="container container--narrow">
-      <h2 id="tree-dl-title">Printable Genealogy Tree</h2>
+      <h2 id="batch-zip-title">Batch Download Full Memorial Archive (.zip)</h2>
+      <p class="note">
+        Choose what to include. Everything is bundled directly on your device into a single permanent keepsake archive.
+      </p>
+      <div class="checks">
+        <label class="check-row"><input type="checkbox" checked data-fa-photos /> <span>All HD photographs (<span data-fa-photo-count>{staticDownloads.length}</span>)</span></label>
+        <label class="check-row"><input type="checkbox" checked data-fa-tributes /> <span>All tributes — JSON &amp; printable Memorial Book HTML (<span data-fa-tribute-count>{staticTributes.length}</span>)</span></label>
+        <label class="check-row"><input type="checkbox" checked data-fa-videos /> <span>All video links index (<span data-fa-video-count>{staticVideos.length}</span>)</span></label>
+        <label class="check-row"><input type="checkbox" checked data-fa-keepsakes /> <span>Genealogy tree (.svg), burial poster (.jpg) &amp; calendar (.ics)</span></label>
+      </div>
+      <div class="actions">
+        <button type="button" class="button" data-fa-zip-btn>Download Memorial Archive (.zip)</button>
+        <p class="hint" role="status" aria-live="polite" data-fa-zip-status></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="tree-dl-title">
+    <div class="container container--narrow">
+      <h2 id="tree-dl-title">Printable Genealogy Tree &amp; Poster</h2>
       <p class="note">
         Automatically built from the family records ({people.length} people, {marriages.length} marriages).
         The SVG file stays razor-sharp at any print size (A4, A3, or wall poster), or use Print / Save as PDF right from your browser.
@@ -46,6 +95,11 @@ const downloads = await Promise.all(
         <a class="button" href={url('family-tree.svg')} download="Nne-Omereoha-family-tree.svg">Download family tree (SVG)</a>
         <a class="button button--ghost" href={url('family-tree.svg')} target="_blank" rel="noopener">Open full tree</a>
         <button type="button" class="button button--ghost" data-print-tree>Print / Save as PDF</button>
+        <a class="button button--ghost" href={url('burial-poster.jpg')} download="Nne-Omereoha-burial-poster.jpg">Download burial poster (JPG)</a>
+        <a class="button button--ghost" href={url('funeral.ics')}>Calendar (.ics)</a>
+        {archive.driveUrl && (
+          <a class="button" href={archive.driveUrl} target="_blank" rel="noopener">Open Restricted Google Drive Archive</a>
+        )}
       </div>
       <div class="tree-preview">
         <img src={url('family-tree.svg')} alt={`Printable family tree of ${person.fullName}`} loading="lazy" />
@@ -53,55 +107,191 @@ const downloads = await Promise.all(
     </div>
   </section>
 
-  <section class="section" aria-labelledby="poster-dl-title">
-    <div class="container container--narrow">
-      <h2 id="poster-dl-title">Burial Poster &amp; Full Photo Speaks Archive</h2>
-      <div class="actions">
-        <a class="button" href={url('burial-poster.jpg')} download="Nne-Omereoha-burial-poster.jpg">Download burial poster (JPG)</a>
-        <a class="button button--ghost" href={url('funeral.ics')}>Add funeral dates to calendar (.ics)</a>
-        {archive.driveUrl && (
-          <a class="button" href={archive.driveUrl} target="_blank" rel="noopener">Open Restricted Google Drive HD Archive</a>
-        )}
-      </div>
-      {!archive.driveUrl && (
-        <p class="hint">
-          Full 89-photo HD album link (Google Drive, restricted to approved family emails) can be added in <code>records/website-details.xlsx</code> under <code>archive_drive_url</code>.
-        </p>
-      )}
-    </div>
-  </section>
-
   <section class="section section--paper" aria-labelledby="hd-dl-title">
     <div class="container">
       <header class="section-head">
-        <h2 id="hd-dl-title">Featured HD Photographs</h2>
+        <h2 id="hd-dl-title">Single HD Photograph Downloads</h2>
         <Ornament />
       </header>
-      <ul class="dl-grid" role="list">
-        {downloads.map((d) => (
+      <ul class="dl-grid" role="list" data-fa-grid>
+        {staticDownloads.map((d) => (
           <li class="dl-card">
-            <img src={d.thumb} alt={d.alt} loading="lazy" decoding="async" />
+            <img src={d.thumbUrl} alt={d.alt} loading="lazy" decoding="async" />
             <div class="dl-card__body">
               <p class="dl-card__cap">{d.caption}</p>
-              <a class="dl-card__btn" href={d.full} download={d.file}>Download HD</a>
+              <a class="dl-card__btn" href={d.hdUrl} download={d.file}>Download HD</a>
             </div>
           </li>
         ))}
       </ul>
     </div>
   </section>
+
+  <script type="application/json" id="fa-static-seed" set:html={fallbackSeed}></script>
 </BaseLayout>
 
 <script>
+  import {
+    downloadArchiveZip,
+    type ArchivePhotoItem,
+    type ArchiveTributeItem,
+    type ArchiveVideoItem,
+  } from '../lib/archive-bundle';
+
   document.querySelector('[data-print-tree]')?.addEventListener('click', () => window.print());
+
+  const seedEl = document.getElementById('fa-static-seed');
+  const seed = seedEl
+    ? (JSON.parse(seedEl.textContent || '{}') as {
+        photos: (ArchivePhotoItem & { thumbUrl: string })[];
+        tributes: ArchiveTributeItem[];
+        videos: ArchiveVideoItem[];
+      })
+    : { photos: [], tributes: [], videos: [] };
+
+  let currentPhotos = [...seed.photos];
+  let currentTributes = [...seed.tributes];
+  let currentVideos = [...seed.videos];
+
+  const photoCountEl = document.querySelector<HTMLElement>('[data-fa-photo-count]');
+  const tributeCountEl = document.querySelector<HTMLElement>('[data-fa-tribute-count]');
+  const videoCountEl = document.querySelector<HTMLElement>('[data-fa-video-count]');
+  const grid = document.querySelector<HTMLUListElement>('[data-fa-grid]');
+
+  const syncCounts = () => {
+    if (photoCountEl) photoCountEl.textContent = String(currentPhotos.length);
+    if (tributeCountEl) tributeCountEl.textContent = String(currentTributes.length);
+    if (videoCountEl) videoCountEl.textContent = String(currentVideos.length);
+  };
+
+  const renderGrid = () => {
+    if (!grid) return;
+    grid.replaceChildren();
+    for (let i = 0; i < currentPhotos.length; i++) {
+      const p = currentPhotos[i];
+      const li = document.createElement('li');
+      li.className = 'dl-card';
+      const img = document.createElement('img');
+      img.src = p.thumbUrl || p.hdUrl;
+      img.alt = p.alt || p.caption;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+
+      const body = document.createElement('div');
+      body.className = 'dl-card__body';
+      const cap = document.createElement('p');
+      cap.className = 'dl-card__cap';
+      cap.textContent = p.caption;
+
+      const a = document.createElement('a');
+      a.className = 'dl-card__btn';
+      a.href = p.hdUrl.includes('/api/media-file/')
+        ? `${p.hdUrl}${p.hdUrl.includes('?') ? '&' : '?'}download=1`
+        : p.hdUrl;
+      const slug = (p.caption || `photo-${i + 1}`).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+      a.download = p.file || `nne-omereoha-${slug}.webp`;
+      a.textContent = 'Download HD';
+
+      body.append(cap, a);
+      li.append(img, body);
+      grid.appendChild(li);
+    }
+  };
+
+  // Merge or replace with live CMS data when backend is active
+  (async () => {
+    try {
+      const [mRes, tRes] = await Promise.all([
+        fetch('/api/media', { headers: { Accept: 'application/json' } }),
+        fetch('/api/tributes', { headers: { Accept: 'application/json' } }),
+      ]);
+
+      if (mRes.ok) {
+        const m = await mRes.json();
+        if (m.photos?.length) {
+          const livePhotos = m.photos.map((p: any) => ({
+            id: p.id,
+            caption: p.caption || p.title,
+            alt: p.alt || p.caption || p.title,
+            era: p.era,
+            hdUrl: p.hdUrl || p.url,
+            thumbUrl: p.thumbUrl || p.hdUrl || p.url,
+          }));
+          currentPhotos = m.cmsPrimary?.photos ? livePhotos : [...seed.photos, ...livePhotos];
+          renderGrid();
+        }
+        if (m.videos?.length) {
+          const liveVideos = m.videos.map((v: any) => ({
+            id: v.id,
+            title: v.title,
+            description: v.description,
+          }));
+          if (m.cmsPrimary?.videos) {
+            currentVideos = liveVideos;
+          } else {
+            const seen = new Set(seed.videos.map((v) => v.id));
+            currentVideos = [...seed.videos, ...liveVideos.filter((v: any) => !seen.has(v.id))];
+          }
+        }
+      }
+
+      if (tRes.ok) {
+        const t = await tRes.json();
+        if (t.tributes?.length) {
+          const liveTributes = t.tributes.map((x: any) => ({
+            id: x.id,
+            name: x.name,
+            relation: x.relation,
+            location: x.location,
+            body: x.body,
+            pullQuote: x.pullQuote,
+            imageUrl: x.imageUrl,
+            imageCaption: x.imageCaption,
+            createdAt: x.createdAt,
+          }));
+          currentTributes = t.cmsPrimary?.tributes ? liveTributes : [...seed.tributes, ...liveTributes];
+        }
+      }
+      syncCounts();
+    } catch {
+      // Static seed remains available offline
+    }
+  })();
+
+  document.querySelector('[data-fa-zip-btn]')?.addEventListener('click', async () => {
+    const btn = document.querySelector<HTMLButtonElement>('[data-fa-zip-btn]')!;
+    const st = document.querySelector<HTMLElement>('[data-fa-zip-status]')!;
+    btn.disabled = true;
+    try {
+      const res = await downloadArchiveZip({
+        includePhotos: (document.querySelector<HTMLInputElement>('[data-fa-photos]')!).checked,
+        includeTributes: (document.querySelector<HTMLInputElement>('[data-fa-tributes]')!).checked,
+        includeVideos: (document.querySelector<HTMLInputElement>('[data-fa-videos]')!).checked,
+        includeKeepsakes: (document.querySelector<HTMLInputElement>('[data-fa-keepsakes]')!).checked,
+        photos: currentPhotos,
+        tributes: currentTributes,
+        videos: currentVideos,
+        onProgress: (msg) => { st.textContent = msg; },
+      });
+      st.textContent = res.failed
+        ? `Downloaded ${res.filename} (${res.files} files; ${res.failed} could not be fetched).`
+        : `Downloaded ${res.filename} (${res.files} files).`;
+    } catch (err) {
+      st.textContent = err instanceof Error ? err.message : 'Could not build archive.';
+    } finally {
+      btn.disabled = false;
+    }
+  });
 </script>
 
 <style>
   .page-head { padding-bottom: var(--space-m); }
   .lead, .note { color: var(--ink-soft); max-width: 58ch; }
   .note { margin-block: var(--space-xs) var(--space-m); }
-  .actions { display: flex; flex-wrap: wrap; gap: var(--space-s); margin-block: var(--space-s) var(--space-m); }
-  .hint { font-size: var(--step--1); color: var(--ink-soft); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); margin-block: var(--space-s) var(--space-m); }
+  .checks { display: grid; gap: 0.5rem; margin-bottom: var(--space-s); }
+  .check-row { display: inline-flex; align-items: center; gap: 0.5rem; font-size: var(--step--1); cursor: pointer; }
+  .hint { font-size: var(--step--1); color: var(--ink-soft); margin: 0; }
   .tree-preview {
     margin-top: var(--space-m);
     padding: var(--space-xs);
@@ -119,7 +309,7 @@ const downloads = await Promise.all(
     padding: 0;
     list-style: none;
   }
-  .dl-card {
+  :global(.dl-card) {
     background: var(--ivory);
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -127,21 +317,21 @@ const downloads = await Promise.all(
     display: flex;
     flex-direction: column;
   }
-  .dl-card img {
+  :global(.dl-card img) {
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
     object-position: 50% 25%;
     background: var(--paper-deep);
   }
-  .dl-card__body {
+  :global(.dl-card__body) {
     padding: var(--space-s);
     display: grid;
     gap: var(--space-xs);
     margin-top: auto;
   }
-  .dl-card__cap { font-size: var(--step--1); color: var(--ink); }
-  .dl-card__btn {
+  :global(.dl-card__cap) { font-size: var(--step--1); color: var(--ink); margin: 0; }
+  :global(.dl-card__btn) {
     justify-self: start;
     font-size: var(--step--1);
     font-weight: 600;
@@ -151,7 +341,7 @@ const downloads = await Promise.all(
   }
 
   @media print {
-    :global(header.site-header), :global(footer.site-footer), .page-head, .actions, .note, #tree-dl-title, section:not(:first-of-type) {
+    :global(header.site-header), :global(footer.site-footer), .page-head, .actions, .note, #tree-dl-title, #batch-zip-title, section:not(:nth-of-type(2)) {
       display: none !important;
     }
     .tree-preview { border: 0; padding: 0; margin: 0; }

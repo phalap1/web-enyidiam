@@ -32,13 +32,13 @@ const slots: Video[] = [
 
 const covers = import.meta.glob<{ default: ImageMetadata }>('../assets/photos/records/*.jpg', { eager: true });
 const cover = (file?: string) => (file ? covers[`../assets/photos/records/${file}`]?.default : undefined);
-const fallback = [portraits.whiteLace, portraits.seatedYellow, portraits.redGele, portraits.pinkLace];
 
 export const videos: Video[] = records.videos.length
-  ? (records.videos as { id: string; title: string; description?: string; when?: string; cover?: string }[]).map((v, i) => ({
+  ? (records.videos as { id: string; title: string; description?: string; when?: string; cover?: string }[]).map((v) => ({
       id: v.id,
       title: v.title,
       description: [v.description, v.when].filter(Boolean).join(' · ') || undefined,
-      poster: cover(v.cover) ?? fallback[i % fallback.length],
+      // Only use a custom local cover when explicitly set; otherwise YouTubeEmbed loads the video's real HD thumbnail.
+      poster: cover(v.cover),
     }))
   : slots;

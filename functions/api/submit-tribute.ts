@@ -1,15 +1,17 @@
 // POST /api/submit-tribute
-// Accepts a live tribute + optional client-compressed image (<= 500 KB),
-// uploads image to PRIVATE tribute-media bucket, inserts row with status='pending'.
+// Accepts a live tribute + optional client-compressed image (HD + thumb),
+// stores private pending image in Cloudflare R2 (or Supabase fallback), inserts status='pending'.
 import {
   detectImageMime,
   getSubmissionsLive,
   json,
-  MAX_UPLOAD_BYTES,
+  MAX_HD_BYTES,
+  MAX_THUMB_BYTES,
+  putMediaObject,
   restFetch,
   supabaseConfig,
-  uploadPrivateObject,
   type PagesContext,
+  type StorageBackend,
 } from './_supabase';
 
 const cleanText = (v: FormDataEntryValue | null, max: number) =>
@@ -42,7 +44,7 @@ export async function onRequestPost({ request, env }: PagesContext): Promise<Res
     return json({ ok: false, error: 'Invalid form submission.' }, 400, { 'Cache-Control': 'no-store' });
   }
 
-  // Honeypot spam trap: silently succeed without storing anything
+  // Honeypot spam trap
   if (cleanText(form.get('website'), 120)) {
     return json({ ok: true, status: 'pending' }, 201, { 'Cache-Control': 'no-store' });
   }
@@ -68,18 +70,18 @@ export async function onRequestPost({ request, env }: PagesContext): Promise<Res
     });
   }
 
-  const extraMeta: Record<string, unknown> = {
-    source: 'web-form',
-  };
+  const extraMeta: Record<string, unknown> = { source: 'web-form' };
   let imagePath: string | null = null;
+  let thumbPath: string | null = null;
+  let storageBackend: StorageBackend = 'r2';
 
   const file = form.get('image');
   if (file instanceof File && file.size > 0) {
-    if (file.size > MAX_UPLOAD_BYTES) {
+    if (file.size > MAX_HD_BYTES) {
       return json(
         {
           ok: false,
-          error: `Image is too large (${Math.round(file.size / 1024)} KB). Maximum allowed after compression is 500 KB.`,
+          error: `Image is too large (${Math.round(file.size / 1024)} KB). Maximum allowed after compression is 1.5 MB.`,
         },
         413,
         { 'Cache-Control': 'no-store' },
@@ -96,14 +98,27 @@ export async function onRequestPost({ request, env }: PagesContext): Promise<Res
       );
     }
 
-    const objectPath = `pending/${crypto.randomUUID()}.${detected.ext}`;
-    const up = await uploadPrivateObject(cfg, objectPath, buf, detected.mime);
+    const uid = crypto.randomUUID();
+    const objectPath = `pending/${uid}.${detected.ext}`;
+    const up = await putMediaObject(env, cfg, objectPath, buf, detected.mime);
     if (!up.ok) {
       return json({ ok: false, error: 'Could not store image. Please try again.' }, 502, {
         'Cache-Control': 'no-store',
       });
     }
     imagePath = objectPath;
+    storageBackend = up.backend;
+
+    const thumbFile = form.get('thumb');
+    if (thumbFile instanceof File && thumbFile.size > 0 && thumbFile.size <= MAX_THUMB_BYTES) {
+      const tBuf = await thumbFile.arrayBuffer();
+      const tDet = detectImageMime(new Uint8Array(tBuf));
+      if (tDet) {
+        const tPath = `pending/${uid}-thumb.${tDet.ext}`;
+        const tUp = await putMediaObject(env, cfg, tPath, tBuf, tDet.mime);
+        if (tUp.ok) thumbPath = tPath;
+      }
+    }
 
     const w = Number(form.get('image_width'));
     const h = Number(form.get('image_height'));
@@ -123,6 +138,8 @@ export async function onRequestPost({ request, env }: PagesContext): Promise<Res
       location,
       body,
       image_path: imagePath,
+      thumb_path: thumbPath,
+      storage_backend: storageBackend,
       image_alt: imagePath ? imageAlt || `Photo shared by ${name}` : null,
       image_caption: imagePath ? imageCaption : null,
       extra_meta: extraMeta,

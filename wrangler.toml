@@ -1,0 +1,11 @@
+# Cloudflare Pages project configuration for enyidianwosu.life
+# Create the R2 bucket once in Cloudflare Dashboard -> R2 -> Create bucket: `enyidia-memorial-media`
+# (Also bind `MEDIA_BUCKET` -> `enyidia-memorial-media` in Pages -> Settings -> Bindings.)
+
+name = "web-enyidiam"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "dist"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "enyidia-memorial-media"

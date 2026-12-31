@@ -1,6 +1,7 @@
 ---
-// photo grid: avif + webp, lazy loaded, fixed sizes.
-// links open the large image; with js they open in a <dialog> instead.
+// photo grid + bento preview: avif + webp, lazy loaded, fixed sizes.
+// links open the crisp HD image; with js they open in a centered <dialog> lightbox
+// using event delegation so dynamically loaded CMS photos behave identically.
 import { Picture, getImage } from 'astro:assets';
 import type { Photo } from '../data/gallery';
 
@@ -16,7 +17,7 @@ const { photos, variant = 'grid', offlineButton = false, label = 'Photographs' }
 const THUMB_WIDTHS = [320, 480, 720];
 const sizes =
   variant === 'preview'
-    ? '(min-width: 60rem) 22rem, (min-width: 36rem) 30vw, 46vw'
+    ? '(min-width: 60rem) 32rem, (min-width: 36rem) 46vw, 92vw'
     : '(min-width: 72rem) 22rem, (min-width: 48rem) 30vw, (min-width: 30rem) 46vw, 92vw';
 
 const items = await Promise.all(
@@ -25,15 +26,15 @@ const items = await Promise.all(
     if (!widths.length) widths.push(p.src.width);
     const large = await getImage({
       src: p.src,
-      width: Math.min(1400, p.src.width),
+      width: Math.min(1800, p.src.width),
       format: 'webp',
-      quality: 72,
+      quality: 84,
     });
     return { ...p, widths, large: large.src, wide: p.src.width > p.src.height * 1.15 };
   }),
 );
 ---
-<div class:list={['gallery', `gallery--${variant}`]} data-gallery>
+<div class:list={['gallery', `gallery--${variant}`]} data-gallery data-variant={variant}>
   {offlineButton && (
     <div class="gallery__offline" data-offline hidden>
       <button type="button" class="button button--ghost" data-offline-btn>
@@ -45,7 +46,7 @@ const items = await Promise.all(
     </div>
   )}
 
-  <ul class="gallery__list" role="list" aria-label={label}>
+  <ul class="gallery__list" role="list" aria-label={label} data-count={String(items.length)}>
     {items.map((p, i) => (
       <li class:list={['gallery__item', { 'gallery__item--wide': p.wide }]}>
         <figure>
@@ -57,7 +58,7 @@ const items = await Promise.all(
               fallbackFormat="webp"
               widths={p.widths}
               sizes={sizes}
-              quality={58}
+              quality={64}
               loading="lazy"
               decoding="async"
               class="gallery__img"
@@ -80,6 +81,7 @@ const items = await Promise.all(
     </figure>
     <div class="lightbox__controls">
       <button type="button" class="lightbox__btn" data-prev aria-label="Previous photograph">‹</button>
+      <a class="lightbox__btn lightbox__btn--dl" data-download download aria-label="Download HD photograph" title="Download HD">↓</a>
       <form method="dialog"><button class="lightbox__btn" aria-label="Close">×</button></form>
       <button type="button" class="lightbox__btn" data-next aria-label="Next photograph">›</button>
     </div>
@@ -88,40 +90,62 @@ const items = await Promise.all(
 
 <script>
   for (const root of document.querySelectorAll<HTMLElement>('[data-gallery]')) {
-    const links = [...root.querySelectorAll<HTMLAnchorElement>('.gallery__link')];
+    const getLinks = () => [...root.querySelectorAll<HTMLAnchorElement>('.gallery__link')];
     const dialog = root.querySelector<HTMLDialogElement>('.lightbox');
     const img = document.createElement('img');
     img.className = 'lightbox__img';
     img.decoding = 'async';
     const cap = dialog?.querySelector<HTMLElement>('.lightbox__caption');
+    const dl = dialog?.querySelector<HTMLAnchorElement>('[data-download]');
     let current = 0;
+    let loadSeq = 0;
 
-    // lightbox
     if (dialog && cap && typeof dialog.showModal === 'function') {
       const show = (i: number) => {
-        current = (i + links.length) % links.length;
+        const links = getLinks();
+        if (!links.length) return;
+        current = ((i % links.length) + links.length) % links.length;
+        const mySeq = ++loadSeq;
         if (!img.isConnected) dialog.querySelector('.lightbox__figure')?.prepend(img);
         const link = links[current];
         const thumb = link.querySelector('img');
-        // show the thumbnail first, swap in the big one when it loads
-        img.src = thumb?.currentSrc || link.href;
+        const fullHref = link.dataset.hd || link.href;
+        // show the thumbnail first so there is zero blank flash, then swap in the crisp HD image
+        img.src = thumb?.currentSrc || thumb?.src || fullHref;
         img.alt = thumb?.alt ?? '';
-        cap.textContent = link.dataset.caption ?? '';
+        cap.textContent = link.dataset.caption ?? thumb?.alt ?? '';
+        if (dl) {
+          const slug = (cap.textContent || `photo-${current + 1}`)
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '')
+            .slice(0, 48);
+          dl.href = fullHref.includes('/api/media-file/') ? `${fullHref}${fullHref.includes('?') ? '&' : '?'}download=1` : fullHref;
+          dl.download = `nne-omereoha-${slug || current + 1}.webp`;
+        }
         const full = new Image();
         full.decoding = 'async';
-        full.onload = () => { if (current === i) img.src = full.src; };
-        full.src = link.href;
+        full.onload = () => {
+          if (mySeq === loadSeq) img.src = full.src;
+        };
+        full.src = fullHref;
       };
 
-      links.forEach((link, i) =>
-        link.addEventListener('click', (e) => {
-          if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-          e.preventDefault();
-          show(i);
-          dialog.showModal();
-          document.documentElement.classList.add('lightbox-open');
-        }),
-      );
+      // Event delegation: works for both static SSR photos and dynamically loaded/batch CMS photos
+      root.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement | null;
+        const link = target?.closest<HTMLAnchorElement>('.gallery__link');
+        if (!link || !root.contains(link)) return;
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+        const links = getLinks();
+        const idx = links.indexOf(link);
+        if (idx === -1) return;
+        e.preventDefault();
+        show(idx);
+        dialog.showModal();
+        document.documentElement.classList.add('lightbox-open');
+      });
+
       dialog.addEventListener('close', () => {
         document.documentElement.classList.remove('lightbox-open');
       });
@@ -137,7 +161,7 @@ const items = await Promise.all(
       });
     }
 
-    // save for offline
+    // save for offline (queries live links so CMS photos are included too)
     const box = root.querySelector<HTMLElement>('[data-offline]');
     const btn = root.querySelector<HTMLButtonElement>('[data-offline-btn]');
     const status = root.querySelector<HTMLElement>('[data-offline-status]');
@@ -147,7 +171,7 @@ const items = await Promise.all(
         const reg = await navigator.serviceWorker.ready;
         if (!reg.active) return;
         btn.disabled = true;
-        const urls = links.map((l) => l.href);
+        const urls = getLinks().map((l) => l.dataset.hd || l.href);
         const channel = new MessageChannel();
         channel.port1.onmessage = ({ data }) => {
           status.textContent =
@@ -181,48 +205,196 @@ const items = await Promise.all(
     list-style: none;
   }
 
-  /* even 4:5 tiles, centred, Mama in the middle of every frame */
-  .gallery__list {
+  /* Full gallery page: balanced flex rows, centered last row */
+  .gallery--grid .gallery__list {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center; /* a short last row stays in the middle */
+    justify-content: center;
     gap: var(--space-m);
   }
-  .gallery__item { flex: 0 1 16rem; min-width: 0; }
-  .gallery__item--wide { flex: 0 1 24rem; }
-  .gallery--preview .gallery__list { gap: var(--space-s); align-items: end; }
-  .gallery--preview .gallery__item { flex: 0 1 calc(50% - var(--space-s)); max-width: 15rem; }
-  .gallery--preview .gallery__item--wide { flex: 1 1 20rem; max-width: 24rem; }
-  .gallery__link { aspect-ratio: 4 / 5; }
-  .gallery__item--wide .gallery__link { aspect-ratio: 16 / 10; }
-  .gallery__link :global(.gallery__img) { height: 100%; object-fit: cover; object-position: 50% 35%; }
-  .gallery__item--wide .gallery__link :global(.gallery__img) { object-fit: cover; object-position: 50% 25%; }
-  figcaption { justify-content: center; text-align: center; }
+  .gallery--grid :global(.gallery__item) { flex: 0 1 16rem; min-width: 0; }
+  .gallery--grid :global(.gallery__item--wide) { flex: 0 1 24rem; }
+  .gallery--grid :global(.gallery__link) { aspect-ratio: 4 / 5; }
+  .gallery--grid :global(.gallery__item--wide .gallery__link) { aspect-ratio: 16 / 10; }
 
-  .gallery__link {
+  /* Homepage preview: intentional Bento Box grid (no misaligned orphan tiles) */
+  .gallery--preview .gallery__list {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: minmax(11.5rem, 15.5vw);
+    grid-auto-flow: dense;
+    gap: var(--space-s);
+  }
+  .gallery--preview :global(.gallery__item) {
+    grid-column: span 4;
+    grid-row: span 1;
+    min-width: 0;
+  }
+  .gallery--preview :global(.gallery__item figure) {
+    position: relative;
+    height: 100%;
+    margin: 0;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--paper-deep);
+    box-shadow: var(--shadow);
+  }
+  .gallery--preview :global(.gallery__link) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .gallery--preview :global(.gallery__link picture),
+  .gallery--preview :global(.gallery__img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 24%;
+    display: block;
+  }
+  .gallery--preview :global(figcaption) {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: 1.8rem 0.75rem 0.6rem;
+    background: linear-gradient(180deg, transparent 0%, rgb(15 23 45 / 82%) 100%);
+    color: #fff;
+    font-size: 0.85rem;
+    line-height: 1.25;
+    text-align: left;
+    justify-content: flex-start;
+    pointer-events: none;
+    text-shadow: 0 1px 6px rgb(0 0 0 / 55%);
+  }
+  .gallery--preview :global(.gallery__era) {
+    color: var(--gold-soft);
+    margin-left: 0.4rem;
+  }
+
+  /* Desktop 5-photo Bento (default): tall anchor left + 2 upper right + 2 lower right */
+  .gallery--preview .gallery__list :global(.gallery__item:nth-child(1)) {
+    grid-column: span 5;
+    grid-row: span 2;
+  }
+  .gallery--preview .gallery__list :global(.gallery__item:nth-child(2)) {
+    grid-column: span 4;
+    grid-row: span 1;
+  }
+  .gallery--preview .gallery__list :global(.gallery__item:nth-child(3)) {
+    grid-column: span 3;
+    grid-row: span 1;
+  }
+  .gallery--preview .gallery__list :global(.gallery__item:nth-child(4)) {
+    grid-column: span 3;
+    grid-row: span 1;
+  }
+  .gallery--preview .gallery__list :global(.gallery__item:nth-child(5)) {
+    grid-column: span 4;
+    grid-row: span 1;
+  }
+  /* Extra pinned items (6–8) form a clean matching row below */
+  .gallery--preview .gallery__list :global(.gallery__item:nth-child(6)),
+  .gallery--preview .gallery__list :global(.gallery__item:nth-child(7)),
+  .gallery--preview .gallery__list :global(.gallery__item:nth-child(8)) {
+    grid-column: span 4;
+    grid-row: span 1;
+  }
+  /* 4-photo Bento: anchor left + 1 wide top right + 2 below right */
+  .gallery--preview .gallery__list[data-count='4'] :global(.gallery__item:nth-child(1)) {
+    grid-column: span 5;
+    grid-row: span 2;
+  }
+  .gallery--preview .gallery__list[data-count='4'] :global(.gallery__item:nth-child(2)) {
+    grid-column: span 7;
+    grid-row: span 1;
+  }
+  .gallery--preview .gallery__list[data-count='4'] :global(.gallery__item:nth-child(3)) {
+    grid-column: span 4;
+    grid-row: span 1;
+  }
+  .gallery--preview .gallery__list[data-count='4'] :global(.gallery__item:nth-child(4)) {
+    grid-column: span 3;
+    grid-row: span 1;
+  }
+  /* 6-photo Bento: anchor left + 3 upper/mid + full balanced bottom row */
+  .gallery--preview .gallery__list[data-count='6'] :global(.gallery__item:nth-child(6)) {
+    grid-column: span 12;
+    grid-row: span 1;
+  }
+  /* 7-photo Bento: 2 equal tiles on bottom row */
+  .gallery--preview .gallery__list[data-count='7'] :global(.gallery__item:nth-child(6)),
+  .gallery--preview .gallery__list[data-count='7'] :global(.gallery__item:nth-child(7)) {
+    grid-column: span 6;
+    grid-row: span 1;
+  }
+
+  @media (max-width: 52rem) {
+    .gallery--preview .gallery__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: minmax(11rem, 42vw);
+    }
+    .gallery--preview .gallery__list :global(.gallery__item),
+    .gallery--preview .gallery__list[data-count] :global(.gallery__item) {
+      grid-column: span 1;
+      grid-row: span 1;
+    }
+    .gallery--preview .gallery__list :global(.gallery__item:nth-child(1)),
+    .gallery--preview .gallery__list[data-count] :global(.gallery__item:nth-child(1)) {
+      grid-column: span 2;
+      grid-row: span 1;
+      min-height: 18rem;
+    }
+    .gallery--preview .gallery__list :global(.gallery__item--wide:last-child) {
+      grid-column: span 2;
+    }
+  }
+
+  /* Shared tile rules for static + live gallery photos */
+  :global(.gallery__link) {
     display: block;
     overflow: hidden;
     border-radius: var(--radius);
     background: var(--paper-deep);
     box-shadow: var(--shadow);
   }
-  .gallery__link :global(picture) { height: 100%; }
-  .gallery__link :global(.gallery__img) {
+  :global(.gallery__link picture),
+  :global(.gallery__link .gallery__img) {
     width: 100%;
-    transition: transform 0.4s ease;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 30%;
+    display: block;
+    transition: transform 0.35s ease;
   }
-  .gallery__link:hover :global(.gallery__img) { transform: scale(1.02); }
+  :global(.gallery__item--wide .gallery__link .gallery__img) {
+    object-position: 50% 25%;
+  }
+  :global(.gallery__link:hover .gallery__img),
+  :global(.gallery__link:focus-visible .gallery__img) {
+    transform: scale(1.03);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(.gallery__link .gallery__img) { transition: none; }
+    :global(.gallery__link:hover .gallery__img) { transform: none; }
+  }
 
-  figcaption {
+  .gallery--grid :global(figcaption) {
     display: flex;
-    gap: var(--space-xs);
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.35rem;
     padding-top: 0.45rem;
     font-size: var(--step--1);
     color: var(--ink-soft);
+    text-align: center;
   }
-  .gallery__era { color: var(--brown); letter-spacing: 0.08em; flex: none; }
+  :global(.gallery__era) {
+    font-style: italic;
+    color: var(--brown);
+  }
 
-  /* lightbox — centered full-viewport stage on every screen size */
+  /* Centered lightbox across all screen sizes */
   .lightbox {
     position: fixed;
     inset: 0;
@@ -231,10 +403,11 @@ const items = await Promise.all(
     max-width: none;
     max-height: none;
     margin: 0;
-    padding: max(var(--space-m), env(safe-area-inset-top)) var(--space-s) max(var(--space-m), env(safe-area-inset-bottom));
+    padding: clamp(0.75rem, 3vw, 2rem);
     border: 0;
-    background: transparent;
+    background: rgb(12 20 40 / 92%);
     color: #fff;
+    overflow: hidden;
   }
   .lightbox[open] {
     display: grid;
@@ -242,43 +415,59 @@ const items = await Promise.all(
     place-items: center;
     gap: var(--space-s);
   }
-  .lightbox::backdrop { background: rgb(12 18 36 / 93%); }
+  .lightbox::backdrop { background: transparent; }
   .lightbox__figure {
-    display: grid;
-    place-items: center;
-    justify-items: center;
-    gap: var(--space-xs);
     width: 100%;
-    max-width: min(94vw, 68rem);
-    margin: 0 auto;
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    place-items: center;
+    gap: var(--space-xs);
+    margin: 0;
   }
   .lightbox :global(.lightbox__img) {
-    max-width: min(92vw, 68rem);
-    max-height: 75dvh;
+    max-width: min(94vw, 1280px);
+    max-height: calc(100dvh - 8.5rem);
     width: auto;
     height: auto;
     object-fit: contain;
-    margin-inline: auto;
-    border-radius: var(--radius);
-    box-shadow: 0 12px 44px rgb(0 0 0 / 50%);
+    border-radius: calc(var(--radius) - 2px);
+    box-shadow: 0 18px 48px rgb(0 0 0 / 55%);
   }
-  .lightbox__caption { color: #eee; justify-content: center; text-align: center; max-width: 60ch; }
+  .lightbox__caption {
+    max-width: 58ch;
+    text-align: center;
+    font-size: var(--step--1);
+    color: rgb(255 255 255 / 90%);
+  }
   .lightbox__controls {
     display: flex;
+    align-items: center;
     justify-content: center;
-    gap: var(--space-m);
+    gap: var(--space-s);
+  }
+  .lightbox__btn {
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 0.85rem;
+    border: 1px solid rgb(255 255 255 / 26%);
+    border-radius: 999px;
+    background: rgb(255 255 255 / 10%);
+    color: #fff;
+    font-size: 1.35rem;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+  .lightbox__btn--dl { font-size: 1.05rem; }
+  .lightbox__btn:hover,
+  .lightbox__btn:focus-visible {
+    background: rgb(255 255 255 / 24%);
+    border-color: rgb(255 255 255 / 55%);
   }
   :global(html.lightbox-open) { overflow: hidden; }
-  .lightbox__btn {
-    width: 48px;
-    height: 48px;
-    border: 1px solid rgb(255 255 255 / 40%);
-    border-radius: 50%;
-    background: rgb(255 255 255 / 8%);
-    color: #fff;
-    font-size: 1.6rem;
-    line-height: 1;
-    cursor: pointer;
-  }
-  .lightbox__btn:hover { background: rgb(255 255 255 / 20%); }
 </style>

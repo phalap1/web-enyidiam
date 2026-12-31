@@ -1,20 +1,39 @@
-// Pure-browser image resizing and WebP/JPEG compression before upload.
-// Keeps every uploaded photo <= 460 KB so Supabase's 1 GB free bucket holds thousands of images.
+// Pure-browser crisp HD + thumbnail WebP/JPEG encoder before upload.
+// Produces a sharp 1920px HD master (<= 1.4 MB) for full-screen lightbox & downloads
+// alongside a lightweight 640px WebP thumbnail (~35-80 KB) for fast Nigerian 3G grids.
 
 export interface CompressedImage {
   file: File;
+  thumbFile: File;
   previewUrl: string;
   width: number;
   height: number;
   originalBytes: number;
   compressedBytes: number;
+  thumbBytes: number;
   mime: string;
 }
 
-const MAX_EDGE = 1200;
-const TARGET_MAX_BYTES = 460 * 1024; // stay safely below the 500 KB server ceiling
+export interface CompressOptions {
+  maxEdge?: number;
+  targetBytes?: number;
+  hardMaxBytes?: number;
+  startQuality?: number;
+  thumbEdge?: number;
+}
 
-function loadBitmap(file: File): Promise<{ source: CanvasImageSource; width: number; height: number; cleanup: () => void }> {
+const DEFAULT_HD_EDGE = 1920;
+const DEFAULT_HD_TARGET = 1100 * 1024;
+const DEFAULT_HD_HARD_MAX = 1480 * 1024;
+const DEFAULT_THUMB_EDGE = 640;
+const THUMB_MAX_BYTES = 200 * 1024;
+
+function loadBitmap(file: File): Promise<{
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  cleanup: () => void;
+}> {
   if (typeof createImageBitmap === 'function') {
     return createImageBitmap(file).then((bmp) => ({
       source: bmp,
@@ -45,75 +64,122 @@ function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number):
   return new Promise((resolve) => canvas.toBlob((b) => resolve(b), mime, quality));
 }
 
-export async function compressImage(input: File): Promise<CompressedImage> {
+async function encodeScaled(
+  source: CanvasImageSource,
+  origW: number,
+  origH: number,
+  maxEdge: number,
+  targetBytes: number,
+  hardMaxBytes: number,
+  startQuality: number,
+): Promise<{ blob: Blob; width: number; height: number; mime: string; ext: string }> {
+  const scale = Math.min(1, maxEdge / Math.max(origW, origH));
+  let w = Math.max(1, Math.round(origW * scale));
+  let h = Math.max(1, Math.round(origH * scale));
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Image compression is not available in this browser.');
+
+  const render = (rw: number, rh: number) => {
+    canvas.width = rw;
+    canvas.height = rh;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, rw, rh);
+    ctx.drawImage(source, 0, 0, rw, rh);
+  };
+
+  render(w, h);
+
+  // Prefer WebP; fall back to JPEG on older Safari builds that ignore image/webp
+  const probe = await canvasToBlob(canvas, 'image/webp', startQuality);
+  const mime = probe && probe.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+  const ext = mime === 'image/webp' ? 'webp' : 'jpg';
+
+  let blob: Blob | null = mime === 'image/webp' ? probe : await canvasToBlob(canvas, mime, startQuality);
+  const qualities = [startQuality - 0.06, startQuality - 0.14, startQuality - 0.22, 0.62].filter(
+    (q) => q < startQuality && q >= 0.52,
+  );
+  for (const q of qualities) {
+    if (blob && blob.size <= targetBytes) break;
+    blob = await canvasToBlob(canvas, mime, q);
+  }
+
+  if (blob && blob.size > hardMaxBytes) {
+    w = Math.max(1, Math.round(w * 0.82));
+    h = Math.max(1, Math.round(h * 0.82));
+    render(w, h);
+    blob = await canvasToBlob(canvas, mime, 0.76);
+  }
+
+  if (!blob) throw new Error('Could not encode image.');
+  if (blob.size > hardMaxBytes) {
+    throw new Error(
+      `Image is still ${Math.round(blob.size / 1024)} KB after compression (max ${Math.round(hardMaxBytes / 1024)} KB).`,
+    );
+  }
+
+  return { blob, width: w, height: h, mime, ext };
+}
+
+export async function prepareHdPhoto(
+  input: File,
+  opts: CompressOptions = {},
+): Promise<CompressedImage> {
   if (!input.type.startsWith('image/')) {
     throw new Error('Please choose a valid image file (JPEG, PNG, or WebP).');
   }
 
+  const maxEdge = opts.maxEdge ?? DEFAULT_HD_EDGE;
+  const targetBytes = opts.targetBytes ?? DEFAULT_HD_TARGET;
+  const hardMaxBytes = opts.hardMaxBytes ?? DEFAULT_HD_HARD_MAX;
+  const startQuality = opts.startQuality ?? 0.88;
+  const thumbEdge = opts.thumbEdge ?? DEFAULT_THUMB_EDGE;
+
   const { source, width: origW, height: origH, cleanup } = await loadBitmap(input);
   try {
-    const scale = Math.min(1, MAX_EDGE / Math.max(origW, origH));
-    let w = Math.max(1, Math.round(origW * scale));
-    let h = Math.max(1, Math.round(origH * scale));
+    const hd = await encodeScaled(source, origW, origH, maxEdge, targetBytes, hardMaxBytes, startQuality);
+    const thumb = await encodeScaled(source, origW, origH, thumbEdge, 95 * 1024, THUMB_MAX_BYTES, 0.8);
 
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Image compression is not available in this browser.');
-
-    const render = (rw: number, rh: number) => {
-      canvas.width = rw;
-      canvas.height = rh;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.clearRect(0, 0, rw, rh);
-      ctx.drawImage(source, 0, 0, rw, rh);
-    };
-
-    render(w, h);
-
-    // Prefer WebP; fall back to JPEG on older Safari builds that return image/png from toBlob('image/webp')
-    const probe = await canvasToBlob(canvas, 'image/webp', 0.82);
-    const mime = probe && probe.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
-    const ext = mime === 'image/webp' ? 'webp' : 'jpg';
-
-    let blob: Blob | null = mime === 'image/webp' ? probe : await canvasToBlob(canvas, mime, 0.82);
-    const qualities = [0.74, 0.64, 0.54, 0.44];
-    for (const q of qualities) {
-      if (blob && blob.size <= TARGET_MAX_BYTES) break;
-      blob = await canvasToBlob(canvas, mime, q);
-    }
-
-    // If still above target (e.g. dense high-frequency texture), scale down slightly and re-encode
-    if (blob && blob.size > TARGET_MAX_BYTES) {
-      w = Math.max(1, Math.round(w * 0.78));
-      h = Math.max(1, Math.round(h * 0.78));
-      render(w, h);
-      blob = await canvasToBlob(canvas, mime, 0.68);
-    }
-
-    if (!blob) throw new Error('Could not compress image.');
-    if (blob.size > 500 * 1024) {
-      throw new Error('Image is still over 500 KB after compression. Please try a smaller photo.');
-    }
-
-    const baseName = input.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 40) || 'photo';
-    const outFile = new File([blob], `${baseName}.${ext}`, { type: mime, lastModified: Date.now() });
+    const baseName =
+      input.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 44) || 'photo';
+    const hdFile = new File([hd.blob], `${baseName}-hd.${hd.ext}`, {
+      type: hd.mime,
+      lastModified: Date.now(),
+    });
+    const thumbFile = new File([thumb.blob], `${baseName}-thumb.${thumb.ext}`, {
+      type: thumb.mime,
+      lastModified: Date.now(),
+    });
 
     return {
-      file: outFile,
-      previewUrl: URL.createObjectURL(outFile),
-      width: w,
-      height: h,
+      file: hdFile,
+      thumbFile,
+      previewUrl: URL.createObjectURL(thumbFile),
+      width: hd.width,
+      height: hd.height,
       originalBytes: input.size,
-      compressedBytes: outFile.size,
-      mime,
+      compressedBytes: hdFile.size,
+      thumbBytes: thumbFile.size,
+      mime: hd.mime,
     };
   } finally {
     cleanup();
   }
 }
 
+// Convenience preset for public tribute form (1600px crisp HD + 640px thumb)
+export function compressImage(input: File): Promise<CompressedImage> {
+  return prepareHdPhoto(input, {
+    maxEdge: 1600,
+    targetBytes: 750 * 1024,
+    hardMaxBytes: 1400 * 1024,
+    startQuality: 0.85,
+  });
+}
+
 export function formatKB(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }

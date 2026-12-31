@@ -88,7 +88,9 @@ const featuredVideo = videos[0];
           <h2 id="video-title">Remembering Mama</h2>
           <Ornament />
         </header>
-        <YouTubeEmbed {...featuredVideo} />
+        <div data-home-video>
+          <YouTubeEmbed {...featuredVideo} />
+        </div>
         <p class="center more"><a href={url('videos')}>More videos →</a></p>
       </div>
     </section>
@@ -107,6 +109,44 @@ const featuredVideo = videos[0];
     </div>
   </section>
 </BaseLayout>
+
+<script>
+  import { createPhotoTile, createVideoFigure, type CmsPhoto, type CmsVideo } from '../lib/render-cards';
+
+  // Hydrate homepage Bento Box & featured video when controlled by the unified CMS
+  (async () => {
+    try {
+      const res = await fetch('/api/media', { headers: { Accept: 'application/json' } });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        cmsPrimary?: { photos?: boolean; videos?: boolean };
+        homePhotos?: CmsPhoto[];
+        videos?: CmsVideo[];
+      };
+
+      const previewList = document.querySelector<HTMLUListElement>(
+        '[data-gallery][data-variant="preview"] .gallery__list',
+      );
+      if (previewList && data.cmsPrimary?.photos && data.homePhotos?.length) {
+        previewList.replaceChildren();
+        for (const p of data.homePhotos.slice(0, 8)) {
+          previewList.appendChild(createPhotoTile(p));
+        }
+        previewList.dataset.count = String(previewList.children.length);
+      }
+
+      const videoSlot = document.querySelector<HTMLElement>('[data-home-video]');
+      if (videoSlot && data.cmsPrimary?.videos && data.videos?.length) {
+        const pick = data.videos.find((v) => v.showOnHome) || data.videos[0];
+        if (pick) {
+          videoSlot.replaceChildren(createVideoFigure(pick));
+        }
+      }
+    } catch {
+      // Static homepage works offline and without backend
+    }
+  })();
+</script>
 
 <style>
   .center { text-align: center; }

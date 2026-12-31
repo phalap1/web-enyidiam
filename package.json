@@ -10,6 +10,7 @@
     "check": "astro check",
     "records": "node scripts/records.mjs",
     "details": "node scripts/details.mjs",
+    "migrate:cms": "node scripts/migrate-to-cms.mjs",
     "sync:tributes": "node scripts/sync-tributes.mjs"
   },
   "dependencies": {

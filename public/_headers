@@ -1,4 +1,4 @@
-# headers for cloudflare pages / netlify
+# headers for cloudflare pages
 
 /*
   X-Content-Type-Options: nosniff
@@ -7,9 +7,19 @@
   Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://i.ytimg.com https://*.supabase.co; frame-src https://www.youtube-nocookie.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self' https://*.supabase.co; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
   Cache-Control: public, max-age=0, must-revalidate
 
+/admin/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
+
 /api/*
   Cache-Control: no-store
   X-Robots-Tag: noindex, nofollow
+
+/api/media-file/gallery/*
+  Cache-Control: public, max-age=31536000, s-maxage=31536000, immutable
+
+/api/media-file/tributes/*
+  Cache-Control: public, max-age=31536000, s-maxage=31536000, immutable
 
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable

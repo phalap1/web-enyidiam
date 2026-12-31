@@ -1,5 +1,30 @@
-// Server-only Supabase REST & private Storage helper for Cloudflare Pages Functions.
+// Server-only Supabase REST, Cloudflare R2 primary storage (10 GB free, $0 egress),
+// and private Supabase Storage fallback helper for Cloudflare Pages Functions.
 // Never import this file from client-side code.
+
+export interface R2ObjectBody {
+  body: ReadableStream;
+  httpEtag?: string;
+  size: number;
+  httpMetadata?: {
+    contentType?: string;
+    cacheControl?: string;
+  };
+  writeHttpMetadata?(headers: Headers): void;
+}
+
+export interface R2BucketBinding {
+  get(key: string): Promise<R2ObjectBody | null>;
+  put(
+    key: string,
+    value: ArrayBuffer | Uint8Array | ReadableStream | string,
+    options?: {
+      httpMetadata?: { contentType?: string; cacheControl?: string };
+      customMetadata?: Record<string, string>;
+    },
+  ): Promise<unknown>;
+  delete(keys: string | string[]): Promise<void>;
+}
 
 export interface Env {
   PUBLIC_SUPABASE_URL?: string;
@@ -7,15 +32,31 @@ export interface Env {
   SUPABASE_SERVICE_ROLE_KEY?: string;
   ADMIN_SECRET?: string;
   CF_ACCESS_ALLOWED_EMAILS?: string;
+  MEDIA_BUCKET?: R2BucketBinding;
 }
 
 export interface PagesContext {
   request: Request;
   env: Env;
+  params?: Record<string, string | string[]>;
 }
 
-export const BUCKET = 'tribute-media';
-export const MAX_UPLOAD_BYTES = 500 * 1024; // 500 KB hard ceiling after client compression
+export type StorageBackend = 'r2' | 'supabase';
+
+export interface CmsPrimaryFlags {
+  photos: boolean;
+  tributes: boolean;
+  videos: boolean;
+}
+
+export const SUPABASE_BUCKET = 'tribute-media';
+export const MAX_HD_BYTES = 1500 * 1024; // 1.5 MB ceiling for crisp 1920px WebP HD photos
+export const MAX_THUMB_BYTES = 220 * 1024; // 220 KB ceiling for 640px grid thumbnails
+export const MAX_UPLOAD_BYTES = MAX_HD_BYTES;
+
+export function hasR2(env: Env): boolean {
+  return Boolean(env.MEDIA_BUCKET && typeof env.MEDIA_BUCKET.put === 'function');
+}
 
 export function supabaseConfig(env: Env): { url: string; serviceKey: string } | null {
   const url = (env.SUPABASE_URL || env.PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
@@ -65,7 +106,7 @@ export async function createSignedUrls(
   const out = new Map<string, string>();
   if (!clean.length) return out;
 
-  const res = await fetch(`${cfg.url}/storage/v1/object/sign/${BUCKET}`, {
+  const res = await fetch(`${cfg.url}/storage/v1/object/sign/${SUPABASE_BUCKET}`, {
     method: 'POST',
     headers: {
       apikey: cfg.serviceKey,
@@ -88,54 +129,157 @@ export async function createSignedUrls(
   return out;
 }
 
-export async function uploadPrivateObject(
+export function r2PublicProxyUrl(key: string): string {
+  const encoded = key
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+  return `/api/media-file/${encoded}`;
+}
+
+export async function putMediaObject(
+  env: Env,
   cfg: { url: string; serviceKey: string },
   objectPath: string,
   bytes: ArrayBuffer,
   contentType: string,
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; backend: StorageBackend; error?: string }> {
+  if (hasR2(env)) {
+    try {
+      await env.MEDIA_BUCKET!.put(objectPath, bytes, {
+        httpMetadata: {
+          contentType,
+          cacheControl: objectPath.startsWith('pending/')
+            ? 'private, no-store'
+            : 'public, max-age=31536000, immutable',
+        },
+      });
+      return { ok: true, backend: 'r2' };
+    } catch (err) {
+      return {
+        ok: false,
+        backend: 'r2',
+        error: err instanceof Error ? err.message.slice(0, 180) : 'R2 upload failed',
+      };
+    }
+  }
+
   const encodedPath = objectPath
     .split('/')
     .map((seg) => encodeURIComponent(seg))
     .join('/');
-  const res = await fetch(`${cfg.url}/storage/v1/object/${BUCKET}/${encodedPath}`, {
+  const res = await fetch(`${cfg.url}/storage/v1/object/${SUPABASE_BUCKET}/${encodedPath}`, {
     method: 'POST',
     headers: {
       apikey: cfg.serviceKey,
       Authorization: `Bearer ${cfg.serviceKey}`,
       'Content-Type': contentType,
-      'x-upsert': 'false',
+      'x-upsert': 'true',
     },
     body: bytes,
   });
   if (!res.ok) {
-    return { ok: false, error: (await res.text()).slice(0, 200) };
+    return { ok: false, backend: 'supabase', error: (await res.text()).slice(0, 200) };
   }
-  return { ok: true };
+  return { ok: true, backend: 'supabase' };
+}
+
+export async function deleteMediaObjects(
+  env: Env,
+  cfg: { url: string; serviceKey: string },
+  keys: (string | null | undefined)[],
+  backend: StorageBackend = 'r2',
+): Promise<void> {
+  const unique = [...new Set(keys.filter((k): k is string => Boolean(k && !k.includes('..'))))];
+  if (!unique.length) return;
+
+  if (backend === 'r2' && hasR2(env)) {
+    try {
+      await env.MEDIA_BUCKET!.delete(unique);
+    } catch {
+      // Best-effort cleanup
+    }
+    return;
+  }
+
+  // Supabase Storage batch delete
+  await fetch(`${cfg.url}/storage/v1/object/${SUPABASE_BUCKET}`, {
+    method: 'DELETE',
+    headers: {
+      apikey: cfg.serviceKey,
+      Authorization: `Bearer ${cfg.serviceKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ prefixes: unique }),
+  }).catch(() => {});
+}
+
+// Resolve a mix of R2 and legacy Supabase object keys into fetchable URLs
+export async function resolveMediaUrls(
+  cfg: { url: string; serviceKey: string },
+  items: { key?: string | null; backend?: string | null }[],
+  expiresIn = 3600,
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const supabaseKeys: string[] = [];
+
+  for (const item of items) {
+    if (!item.key) continue;
+    if (item.backend === 'supabase') {
+      supabaseKeys.push(item.key);
+    } else {
+      out.set(item.key, r2PublicProxyUrl(item.key));
+    }
+  }
+
+  if (supabaseKeys.length) {
+    const signed = await createSignedUrls(cfg, supabaseKeys, expiresIn);
+    for (const [k, v] of signed) out.set(k, v);
+  }
+  return out;
+}
+
+export async function getSiteSettings(cfg: { url: string; serviceKey: string }): Promise<{
+  submissionsLive: boolean;
+  cmsPrimary: CmsPrimaryFlags;
+}> {
+  const res = await restFetch(cfg, 'site_settings?select=key,value&limit=20');
+  const defaults: CmsPrimaryFlags = { photos: false, tributes: false, videos: false };
+  if (!res.ok) return { submissionsLive: false, cmsPrimary: defaults };
+
+  const rows = (await res.json()) as { key: string; value?: Record<string, unknown> }[];
+  let submissionsLive = false;
+  const cmsPrimary: CmsPrimaryFlags = { ...defaults };
+
+  for (const row of rows) {
+    if (row.key === 'submissions_live') {
+      submissionsLive = Boolean(row.value?.enabled);
+    } else if (row.key === 'cms_primary' && row.value) {
+      cmsPrimary.photos = Boolean(row.value.photos);
+      cmsPrimary.tributes = Boolean(row.value.tributes);
+      cmsPrimary.videos = Boolean(row.value.videos);
+    }
+  }
+  return { submissionsLive, cmsPrimary };
 }
 
 export async function getSubmissionsLive(cfg: { url: string; serviceKey: string }): Promise<boolean> {
-  const res = await restFetch(cfg, 'site_settings?key=eq.submissions_live&select=value&limit=1');
-  if (!res.ok) return false;
-  const rows = (await res.json()) as { value?: { enabled?: boolean } }[];
-  return Boolean(rows[0]?.value?.enabled);
+  const { submissionsLive } = await getSiteSettings(cfg);
+  return submissionsLive;
 }
 
 // Verify real file magic bytes so renamed non-image payloads cannot enter Storage
 export function detectImageMime(bytes: Uint8Array): { mime: string; ext: string } | null {
   if (bytes.length < 12) return null;
-  // JPEG: FF D8 FF
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     return { mime: 'image/jpeg', ext: 'jpg' };
   }
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
   if (
     bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
     bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
   ) {
     return { mime: 'image/png', ext: 'png' };
   }
-  // WebP: RIFF....WEBP
   if (
     bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
     bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
@@ -160,6 +304,28 @@ export function parseYoutubeId(input: string): string {
     return m ? m[1] : '';
   } catch {
     return '';
+  }
+}
+
+export async function fetchYoutubeOembed(videoId: string): Promise<{
+  title: string;
+  author: string;
+  thumbnail: string;
+} | null> {
+  try {
+    const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+    const res = await fetch(
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`,
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { title?: string; author_name?: string; thumbnail_url?: string };
+    return {
+      title: (data.title || '').trim().slice(0, 160),
+      author: (data.author_name || '').trim().slice(0, 120),
+      thumbnail: `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/maxresdefault.jpg`,
+    };
+  } catch {
+    return null;
   }
 }
 

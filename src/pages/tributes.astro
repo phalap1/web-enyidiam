@@ -4,6 +4,7 @@ import Ornament from '../components/Ornament.astro';
 import TributeCard from '../components/TributeCard.astro';
 import { getTributes } from '../lib/tributes';
 import { contact, person } from '../data/site';
+import { url } from '../lib/url';
 
 const tributes = await getTributes();
 const waText = encodeURIComponent(`Tribute for ${person.fullName}:\n\nName:\nRelationship to Nne:\nTown:\n\nMy tribute:\n`);
@@ -18,7 +19,7 @@ const mailSubject = encodeURIComponent(`Tribute for ${person.fullName}`);
     </div>
   </header>
 
-  <div class="container tribute-grid" data-tribute-grid>
+  <div class="container tribute-grid" data-tribute-grid data-base-path={url('')}>
     {tributes.map((t) => <TributeCard tribute={t} />)}
   </div>
 
@@ -44,10 +45,9 @@ const mailSubject = encodeURIComponent(`Tribute for ${person.fullName}`);
         <form class="submit-form" data-submit-form hidden novalidate>
           <h3 class="submit-form__title">Submit a tribute online</h3>
           <p class="submit-form__note">
-            New tributes are reviewed by the family before appearing on this page. Attached photos are compressed automatically on your device to save data.
+            New tributes are reviewed by the family before appearing on this page. Attached photos are optimized automatically on your device while staying sharp.
           </p>
 
-          {/* Honeypot field — kept hidden from human visitors */}
           <div class="hp-field" aria-hidden="true">
             <label for="t-website">Website</label>
             <input id="t-website" name="website" type="text" tabindex="-1" autocomplete="off" />
@@ -75,7 +75,7 @@ const mailSubject = encodeURIComponent(`Tribute for ${person.fullName}`);
           </div>
 
           <div class="field">
-            <label for="t-image">Attach a photograph <span class="opt">(optional — resized &amp; compressed automatically)</span></label>
+            <label for="t-image">Attach a photograph <span class="opt">(optional — optimized automatically in HD)</span></label>
             <input id="t-image" name="image" type="file" accept="image/jpeg,image/png,image/webp" data-file-input />
             <p class="field__hint" data-file-hint></p>
             <div class="file-preview" data-file-preview hidden>
@@ -103,125 +103,20 @@ const mailSubject = encodeURIComponent(`Tribute for ${person.fullName}`);
       </div>
 
       <p class="admin-entry">
-        <button type="button" class="admin-entry__btn" data-admin-open>Family admin moderation &amp; uploads</button>
+        <a class="admin-entry__link" href={url('admin')}>Family admin console</a>
       </p>
     </div>
   </section>
-
-  <dialog class="admin-dialog" id="admin-dialog" aria-labelledby="admin-title">
-    <div class="admin-dialog__head">
-      <h2 id="admin-title">Family Admin Console</h2>
-      <button type="button" class="admin-dialog__close" data-admin-close aria-label="Close admin panel">×</button>
-    </div>
-
-    <div class="admin-auth" data-admin-auth>
-      <p class="admin-note">
-        Protected by Cloudflare Zero Trust Access (when enabled) or your family admin secret.
-      </p>
-      <div class="admin-auth__row">
-        <label class="visually-hidden" for="admin-token">Admin secret</label>
-        <input id="admin-token" type="password" placeholder="Enter admin secret (if not using Cloudflare Access)" data-admin-token />
-        <button type="button" class="button" data-admin-signin>Unlock</button>
-      </div>
-      <p class="form-status" role="status" aria-live="polite" data-admin-auth-status></p>
-    </div>
-
-    <div class="admin-body" data-admin-body hidden>
-      <section class="admin-card">
-        <div class="admin-row">
-          <div>
-            <h3>Live tribute form</h3>
-            <p class="admin-note" data-admin-live-text>Checking status…</p>
-          </div>
-          <button type="button" class="button" data-admin-toggle-live>Enable live submissions</button>
-        </div>
-      </section>
-
-      <section class="admin-card">
-        <h3>Tributes moderation queue</h3>
-        <p class="admin-note">Approve pending tributes to publish them live on this page, or reject spam.</p>
-        <div class="admin-list" data-admin-tributes></div>
-      </section>
-
-      <section class="admin-card">
-        <h3>Upload a new gallery photo</h3>
-        <p class="admin-note">
-          Compressed automatically to &le; 500 KB WebP inside the private bucket (1 GB free limit holds thousands of photos).
-          All gallery photos must include Mama Enyidia.
-        </p>
-        <form class="admin-form" data-admin-photo-form>
-          <div class="field">
-            <label for="ap-file">Photo file *</label>
-            <input id="ap-file" type="file" accept="image/jpeg,image/png,image/webp" required data-ap-file />
-            <p class="field__hint" data-ap-hint></p>
-          </div>
-          <div class="form-row">
-            <div class="field">
-              <label for="ap-title">Caption / title *</label>
-              <input id="ap-title" name="title" type="text" required maxlength="160" placeholder="e.g. Mama with family in Arochukwu" />
-            </div>
-            <div class="field">
-              <label for="ap-when">Year or era <span class="opt">(optional)</span></label>
-              <input id="ap-when" name="when_recorded" type="text" maxlength="80" placeholder="e.g. 2018" />
-            </div>
-          </div>
-          <div class="field">
-            <label for="ap-alt">Accessibility description *</label>
-            <input id="ap-alt" name="alt" type="text" required maxlength="240" placeholder="Describe what the photo shows" />
-          </div>
-          <label class="check-row">
-            <input type="checkbox" name="mama_present" value="yes" required />
-            <span>I confirm Mama Enyidia is present in this photograph.</span>
-          </label>
-          <div class="submit-actions">
-            <button type="submit" class="button" data-ap-btn>Upload photo to gallery</button>
-            <p class="form-status" role="status" aria-live="polite" data-ap-status></p>
-          </div>
-        </form>
-      </section>
-
-      <section class="admin-card">
-        <h3>Add a YouTube video</h3>
-        <p class="admin-note">
-          Videos are hosted on YouTube (Unlisted) rather than uploaded to Supabase Storage to protect the 1 GB / 5 GB free limits and keep Nigerian 3G fast via click-to-load facades.
-        </p>
-        <form class="admin-form" data-admin-video-form>
-          <div class="form-row">
-            <div class="field">
-              <label for="av-url">YouTube or Shorts link *</label>
-              <input id="av-url" name="youtube_url" type="url" required placeholder="https://youtube.com/shorts/…" />
-            </div>
-            <div class="field">
-              <label for="av-title">Video title *</label>
-              <input id="av-title" name="title" type="text" required maxlength="160" placeholder="Short plain title" />
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="field">
-              <label for="av-desc">Short description <span class="opt">(optional)</span></label>
-              <input id="av-desc" name="description" type="text" maxlength="240" />
-            </div>
-            <div class="field">
-              <label for="av-when">When recorded <span class="opt">(optional)</span></label>
-              <input id="av-when" name="when_recorded" type="text" maxlength="80" placeholder="e.g. 2024" />
-            </div>
-          </div>
-          <div class="submit-actions">
-            <button type="submit" class="button" data-av-btn>Publish video link</button>
-            <p class="form-status" role="status" aria-live="polite" data-av-status></p>
-          </div>
-        </form>
-      </section>
-    </div>
-  </dialog>
 </BaseLayout>
 
 <script>
   import { compressImage, formatKB, type CompressedImage } from '../lib/compress-image';
+  import { createTributeArticle, type CmsTribute } from '../lib/render-cards';
 
   // ---------- 1. Brief tributes with auto-folding Read more ----------
   const grid = document.querySelector<HTMLElement>('[data-tribute-grid]');
   const countEl = document.querySelector<HTMLElement>('[data-tribute-count]');
+  const basePath = grid?.dataset.basePath || '/';
   let active: HTMLElement | null = null;
   let observer: IntersectionObserver | null = null;
 
@@ -314,154 +209,45 @@ const mailSubject = encodeURIComponent(`Tribute for ${person.fullName}`);
 
   measureCards();
 
-  // ---------- 2. Dynamic rendering of approved Supabase tributes ----------
-  interface LiveTribute {
-    id: string;
-    name: string;
-    relation: string;
-    location?: string | null;
-    body: string;
-    imageUrl?: string | null;
-    imageAlt?: string | null;
-    imageCaption?: string | null;
-    extraMeta?: { imageWidth?: number; imageHeight?: number };
-  }
-
-  const getInitials = (name: string) =>
-    name
-      .replace(/^(Rev\.?|Fr\.?|Mrs?\.?|Ms\.?|Dr\.?|Chief\.?|Mazi\.?|Lolo\.?|Master\.?|Pst\.?|Pastor\.?|Deacon\.?|Comr\.?)\s+/gi, '')
-      .trim()
-      .split(/\s+/)
-      .map((w) => w[0] || '')
-      .slice(0, 2)
-      .join('')
-      .toUpperCase();
-
-  const buildLiveCard = (t: LiveTribute): HTMLElement => {
-    const art = document.createElement('article');
-    art.className = 'tribute';
-    art.id = `live-${t.id}`;
-    art.dataset.tribute = '';
-    art.dataset.liveTribute = t.id;
-    art.setAttribute('aria-labelledby', `live-${t.id}-name`);
-
-    const head = document.createElement('header');
-    head.className = 'tribute__head';
-
-    const mono = document.createElement('span');
-    mono.className = 'tribute__monogram';
-    mono.setAttribute('aria-hidden', 'true');
-    mono.textContent = getInitials(t.name) || 'M';
-    head.appendChild(mono);
-
-    const meta = document.createElement('div');
-    const h3 = document.createElement('h3');
-    h3.className = 'tribute__name';
-    h3.id = `live-${t.id}-name`;
-    h3.textContent = t.name;
-    const rel = document.createElement('p');
-    rel.className = 'tribute__relation';
-    rel.textContent = t.location ? `${t.relation} · ${t.location}` : t.relation;
-    meta.append(h3, rel);
-    head.appendChild(meta);
-    art.appendChild(head);
-
-    const body = document.createElement('div');
-    body.className = 'tribute__body prose';
-    body.id = `live-${t.id}-body`;
-    body.dataset.tributeBody = '';
-    for (const para of t.body.split(/\n{2,}/)) {
-      const cleaned = para.trim();
-      if (!cleaned) continue;
-      const p = document.createElement('p');
-      p.textContent = cleaned;
-      body.appendChild(p);
-    }
-    art.appendChild(body);
-
-    if (t.imageUrl) {
-      const fig = document.createElement('figure');
-      fig.className = 'tribute__moment';
-      const img = document.createElement('img');
-      img.src = t.imageUrl;
-      img.alt = t.imageAlt || `Photograph shared by ${t.name}`;
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      const w = Number(t.extraMeta?.imageWidth) || 4;
-      const h = Number(t.extraMeta?.imageHeight) || 3;
-      img.width = w > 10 ? w : 1200;
-      img.height = h > 10 ? h : 900;
-      img.style.setProperty('--moment-ratio', `${w} / ${h}`);
-      fig.appendChild(img);
-      if (t.imageCaption) {
-        const cap = document.createElement('figcaption');
-        cap.textContent = t.imageCaption;
-        fig.appendChild(cap);
-      }
-      art.appendChild(fig);
-    }
-
-    const foot = document.createElement('div');
-    foot.className = 'tribute__foot';
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'tribute__toggle';
-    btn.dataset.tributeToggle = '';
-    btn.setAttribute('aria-expanded', 'false');
-    btn.setAttribute('aria-controls', body.id);
-    btn.hidden = true;
-    btn.textContent = 'Read more';
-    foot.appendChild(btn);
-    art.appendChild(foot);
-
-    return art;
-  };
-
-  const gateEl = document.querySelector<HTMLElement>('[data-submit-gate]');
+  // ---------- 2. Hydrate approved CMS tributes ----------
+  const submitGate = document.querySelector<HTMLElement>('[data-submit-gate]');
   const submitForm = document.querySelector<HTMLFormElement>('[data-submit-form]');
 
-  const setSubmissionsState = (live: boolean) => {
-    if (gateEl) gateEl.hidden = live;
-    if (submitForm) submitForm.hidden = !live;
-  };
-
-  async function hydrateLiveTributes() {
+  (async () => {
     try {
       const res = await fetch('/api/tributes', { headers: { Accept: 'application/json' } });
       if (!res.ok) return;
       const data = (await res.json()) as {
-        configured?: boolean;
         submissionsLive?: boolean;
-        tributes?: LiveTribute[];
+        cmsPrimary?: { tributes?: boolean };
+        tributes?: CmsTribute[];
       };
-      setSubmissionsState(Boolean(data.submissionsLive));
-      if (!grid || !Array.isArray(data.tributes) || !data.tributes.length) return;
 
-      // Avoid duplicating entries already baked statically at build time
-      const existingNames = new Set(
-        [...grid.querySelectorAll<HTMLElement>('.tribute__name')].map((el) =>
-          (el.textContent || '').trim().toLowerCase(),
-        ),
-      );
-      let added = 0;
-      for (const t of data.tributes) {
-        if (grid.querySelector(`[data-live-tribute="${CSS.escape(t.id)}"]`)) continue;
-        if (existingNames.has(t.name.trim().toLowerCase())) continue;
-        grid.appendChild(buildLiveCard(t));
-        added++;
+      if (data.submissionsLive && submitForm && submitGate) {
+        submitGate.hidden = true;
+        submitForm.hidden = false;
       }
-      if (added > 0) {
-        const baseCount = Number(countEl?.dataset.staticCount || 0);
-        if (countEl) countEl.textContent = `${baseCount + added} tributes`;
+
+      if (grid && data.tributes?.length) {
+        if (data.cmsPrimary?.tributes) {
+          closeActive();
+          grid.replaceChildren();
+        }
+        for (const t of data.tributes) {
+          grid.appendChild(createTributeArticle(t, basePath));
+        }
+        if (countEl) {
+          const total = grid.querySelectorAll('[data-tribute]').length;
+          countEl.textContent = `${total} tribute${total === 1 ? '' : 's'}`;
+        }
         measureCards();
       }
     } catch {
-      // Static-first fallback: offline or before Cloudflare Functions are deployed, static tributes stay intact
+      // Static tributes work offline and without backend
     }
-  }
-  hydrateLiveTributes();
+  })();
 
-  // ---------- 3. Live Tribute Submission Builder with client-side compression ----------
+  // ---------- 3. Live visitor submission form with crisp client compression ----------
   const fileInput = document.querySelector<HTMLInputElement>('[data-file-input]');
   const fileHint = document.querySelector<HTMLElement>('[data-file-hint]');
   const filePreview = document.querySelector<HTMLElement>('[data-file-preview]');
@@ -470,11 +256,11 @@ const mailSubject = encodeURIComponent(`Tribute for ${person.fullName}`);
   const photoMeta = document.querySelector<HTMLElement>('[data-photo-meta]');
   const submitBtn = document.querySelector<HTMLButtonElement>('[data-submit-btn]');
   const submitStatus = document.querySelector<HTMLElement>('[data-submit-status]');
-  let compressed: CompressedImage | null = null;
+  let prepared: CompressedImage | null = null;
 
   const clearPhoto = () => {
-    if (compressed) URL.revokeObjectURL(compressed.previewUrl);
-    compressed = null;
+    if (prepared) URL.revokeObjectURL(prepared.previewUrl);
+    prepared = null;
     if (fileInput) fileInput.value = '';
     if (fileHint) fileHint.textContent = '';
     if (filePreview) filePreview.hidden = true;
@@ -483,43 +269,46 @@ const mailSubject = encodeURIComponent(`Tribute for ${person.fullName}`);
 
   fileClear?.addEventListener('click', clearPhoto);
   fileInput?.addEventListener('change', async () => {
-    const raw = fileInput.files?.[0];
-    if (!raw) { clearPhoto(); return; }
-    if (fileHint) fileHint.textContent = 'Compressing photograph on your device…';
+    const f = fileInput.files?.[0];
+    if (!f) { clearPhoto(); return; }
+    if (fileHint) fileHint.textContent = 'Optimizing photo on your device…';
     try {
-      if (compressed) URL.revokeObjectURL(compressed.previewUrl);
-      compressed = await compressImage(raw);
+      if (prepared) URL.revokeObjectURL(prepared.previewUrl);
+      prepared = await compressImage(f);
       if (fileHint) {
-        fileHint.textContent = `Ready: ${formatKB(compressed.originalBytes)} → ${formatKB(compressed.compressedBytes)} (${compressed.width}×${compressed.height})`;
+        fileHint.textContent = `Ready: ${prepared.width}×${prepared.height} (${formatKB(prepared.originalBytes)} → ${formatKB(prepared.compressedBytes)} HD)`;
       }
-      if (filePreviewImg) filePreviewImg.src = compressed.previewUrl;
+      if (filePreviewImg) filePreviewImg.src = prepared.previewUrl;
       if (filePreview) filePreview.hidden = false;
       if (photoMeta) photoMeta.hidden = false;
     } catch (err) {
       clearPhoto();
-      if (fileHint) fileHint.textContent = err instanceof Error ? err.message : 'Could not prepare image.';
+      if (fileHint) fileHint.textContent = err instanceof Error ? err.message : 'Could not optimize photo.';
     }
   });
 
   submitForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!submitForm.reportValidity()) return;
+    if (!submitForm.checkValidity()) {
+      submitForm.reportValidity();
+      return;
+    }
     if (submitBtn) submitBtn.disabled = true;
-    if (submitStatus) submitStatus.textContent = 'Sending tribute…';
+    if (submitStatus) submitStatus.textContent = 'Sending your tribute…';
 
     try {
       const fd = new FormData(submitForm);
       fd.delete('image');
-      if (compressed) {
-        fd.append('image', compressed.file, compressed.file.name);
-        fd.append('image_width', String(compressed.width));
-        fd.append('image_height', String(compressed.height));
+      if (prepared) {
+        fd.set('image', prepared.file, prepared.file.name);
+        fd.set('thumb', prepared.thumbFile, prepared.thumbFile.name);
+        fd.set('image_width', String(prepared.width));
+        fd.set('image_height', String(prepared.height));
       }
-
       const res = await fetch('/api/submit-tribute', { method: 'POST', body: fd });
-      const data = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; error?: string };
       if (!res.ok || !data.ok) {
-        throw new Error(data.error || 'Could not submit right now.');
+        throw new Error(data.error || 'Could not submit right now. Please try WhatsApp or email.');
       }
       submitForm.reset();
       clearPhoto();
@@ -528,267 +317,76 @@ const mailSubject = encodeURIComponent(`Tribute for ${person.fullName}`);
       }
     } catch (err) {
       if (submitStatus) {
-        submitStatus.textContent = err instanceof Error ? err.message : 'Submission failed. Please try WhatsApp or email.';
+        submitStatus.textContent = err instanceof Error ? err.message : 'Submission failed.';
       }
     } finally {
       if (submitBtn) submitBtn.disabled = false;
     }
   });
-
-  // ---------- 4. Admin Moderation & Media Upload Console ----------
-  const adminDialog = document.querySelector<HTMLDialogElement>('#admin-dialog');
-  const adminOpen = document.querySelector<HTMLButtonElement>('[data-admin-open]');
-  const adminClose = document.querySelector<HTMLButtonElement>('[data-admin-close]');
-  const adminAuthBox = document.querySelector<HTMLElement>('[data-admin-auth]');
-  const adminBody = document.querySelector<HTMLElement>('[data-admin-body]');
-  const adminTokenInput = document.querySelector<HTMLInputElement>('[data-admin-token]');
-  const adminSignIn = document.querySelector<HTMLButtonElement>('[data-admin-signin]');
-  const adminAuthStatus = document.querySelector<HTMLElement>('[data-admin-auth-status]');
-  const adminLiveText = document.querySelector<HTMLElement>('[data-admin-live-text]');
-  const adminToggleLive = document.querySelector<HTMLButtonElement>('[data-admin-toggle-live]');
-  const adminTributes = document.querySelector<HTMLElement>('[data-admin-tributes]');
-
-  const TOKEN_KEY = 'enyidia_admin_token';
-  let adminSubmissionsLive = false;
-
-  const adminHeaders = (): Record<string, string> => {
-    const tok = sessionStorage.getItem(TOKEN_KEY) || '';
-    return tok ? { Authorization: `Bearer ${tok}` } : {};
-  };
-
-  async function loadAdminQueue() {
-    if (adminAuthStatus) adminAuthStatus.textContent = 'Checking access…';
-    try {
-      const res = await fetch('/api/admin', { headers: adminHeaders() });
-      if (res.status === 401) {
-        if (adminAuthBox) adminAuthBox.hidden = false;
-        if (adminBody) adminBody.hidden = true;
-        if (adminAuthStatus) adminAuthStatus.textContent = 'Enter your admin secret (or sign in through Cloudflare Access).';
-        return;
-      }
-      const data = (await res.json()) as {
-        ok?: boolean;
-        submissionsLive?: boolean;
-        tributes?: any[];
-        error?: string;
-      };
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Could not load admin panel.');
-
-      if (adminAuthBox) adminAuthBox.hidden = true;
-      if (adminBody) adminBody.hidden = false;
-      if (adminAuthStatus) adminAuthStatus.textContent = '';
-
-      adminSubmissionsLive = Boolean(data.submissionsLive);
-      setSubmissionsState(adminSubmissionsLive);
-      if (adminLiveText) {
-        adminLiveText.textContent = adminSubmissionsLive
-          ? 'Public online tribute form is currently LIVE.'
-          : 'Public online tribute form is currently PAUSED (only WhatsApp/email active).';
-      }
-      if (adminToggleLive) {
-        adminToggleLive.textContent = adminSubmissionsLive ? 'Pause live form' : 'Enable live submissions';
-      }
-
-      if (adminTributes) {
-        adminTributes.textContent = '';
-        const list = data.tributes || [];
-        if (!list.length) {
-          const p = document.createElement('p');
-          p.className = 'admin-note';
-          p.textContent = 'No live tribute submissions yet.';
-          adminTributes.appendChild(p);
-        } else {
-          for (const t of list) {
-            const row = document.createElement('div');
-            row.className = 'admin-item';
-
-            const top = document.createElement('div');
-            top.className = 'admin-item__head';
-            const title = document.createElement('strong');
-            title.textContent = `${t.name} (${t.relation})`;
-            const badge = document.createElement('span');
-            badge.className = `badge badge--${t.status}`;
-            badge.textContent = t.status;
-            top.append(title, badge);
-            row.appendChild(top);
-
-            const copy = document.createElement('p');
-            copy.className = 'admin-item__body';
-            copy.textContent = t.body;
-            row.appendChild(copy);
-
-            if (t.imageUrl) {
-              const img = document.createElement('img');
-              img.className = 'admin-item__img';
-              img.src = t.imageUrl;
-              img.alt = t.image_alt || t.name;
-              img.loading = 'lazy';
-              row.appendChild(img);
-            }
-
-            const acts = document.createElement('div');
-            acts.className = 'admin-item__actions';
-            for (const [label, status] of [['Approve', 'approved'], ['Reject', 'rejected']] as const) {
-              if (t.status === status) continue;
-              const b = document.createElement('button');
-              b.type = 'button';
-              b.className = status === 'approved' ? 'button' : 'button button--ghost';
-              b.textContent = label;
-              b.addEventListener('click', async () => {
-                b.disabled = true;
-                await fetch('/api/admin', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json', ...adminHeaders() },
-                  body: JSON.stringify({ action: 'moderate', id: t.id, status }),
-                });
-                await loadAdminQueue();
-                await hydrateLiveTributes();
-              });
-              acts.appendChild(b);
-            }
-            row.appendChild(acts);
-            adminTributes.appendChild(row);
-          }
-        }
-      }
-    } catch (err) {
-      if (adminAuthStatus) {
-        adminAuthStatus.textContent = err instanceof Error ? err.message : 'Admin endpoint unavailable locally without Cloudflare Pages Functions.';
-      }
-    }
-  }
-
-  const openAdmin = () => {
-    if (!adminDialog) return;
-    adminDialog.showModal();
-    loadAdminQueue();
-  };
-
-  adminOpen?.addEventListener('click', openAdmin);
-  adminClose?.addEventListener('click', () => adminDialog?.close());
-  adminDialog?.addEventListener('click', (e) => {
-    if (e.target === adminDialog) adminDialog.close();
-  });
-  adminSignIn?.addEventListener('click', () => {
-    const val = adminTokenInput?.value.trim() || '';
-    if (val) sessionStorage.setItem(TOKEN_KEY, val);
-    loadAdminQueue();
-  });
-  adminToggleLive?.addEventListener('click', async () => {
-    if (!adminToggleLive) return;
-    adminToggleLive.disabled = true;
-    try {
-      await fetch('/api/admin', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...adminHeaders() },
-        body: JSON.stringify({ action: 'toggle_submissions', enabled: !adminSubmissionsLive }),
-      });
-      await loadAdminQueue();
-    } finally {
-      adminToggleLive.disabled = false;
-    }
-  });
-
-  // Admin photo upload (client-compressed WebP <= 500 KB)
-  const apForm = document.querySelector<HTMLFormElement>('[data-admin-photo-form]');
-  const apFile = document.querySelector<HTMLInputElement>('[data-ap-file]');
-  const apHint = document.querySelector<HTMLElement>('[data-ap-hint]');
-  const apBtn = document.querySelector<HTMLButtonElement>('[data-ap-btn]');
-  const apStatus = document.querySelector<HTMLElement>('[data-ap-status]');
-  let adminCompressed: CompressedImage | null = null;
-
-  apFile?.addEventListener('change', async () => {
-    const raw = apFile.files?.[0];
-    if (!raw) { adminCompressed = null; if (apHint) apHint.textContent = ''; return; }
-    if (apHint) apHint.textContent = 'Compressing…';
-    try {
-      adminCompressed = await compressImage(raw);
-      if (apHint) apHint.textContent = `Compressed: ${formatKB(adminCompressed.originalBytes)} → ${formatKB(adminCompressed.compressedBytes)}`;
-    } catch (err) {
-      adminCompressed = null;
-      if (apHint) apHint.textContent = err instanceof Error ? err.message : 'Compression failed.';
-    }
-  });
-
-  apForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!apForm.reportValidity() || !adminCompressed) return;
-    if (apBtn) apBtn.disabled = true;
-    if (apStatus) apStatus.textContent = 'Uploading…';
-    try {
-      const fd = new FormData(apForm);
-      fd.set('action', 'upload_photo');
-      fd.set('image', adminCompressed.file, adminCompressed.file.name);
-      fd.set('image_width', String(adminCompressed.width));
-      fd.set('image_height', String(adminCompressed.height));
-      const res = await fetch('/api/admin', { method: 'POST', headers: adminHeaders(), body: fd });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Upload failed.');
-      apForm.reset();
-      adminCompressed = null;
-      if (apHint) apHint.textContent = '';
-      if (apStatus) apStatus.textContent = 'Photo published live to the gallery.';
-    } catch (err) {
-      if (apStatus) apStatus.textContent = err instanceof Error ? err.message : 'Upload failed.';
-    } finally {
-      if (apBtn) apBtn.disabled = false;
-    }
-  });
-
-  // Admin YouTube video link publish
-  const avForm = document.querySelector<HTMLFormElement>('[data-admin-video-form]');
-  const avBtn = document.querySelector<HTMLButtonElement>('[data-av-btn]');
-  const avStatus = document.querySelector<HTMLElement>('[data-av-status]');
-
-  avForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!avForm.reportValidity()) return;
-    if (avBtn) avBtn.disabled = true;
-    if (avStatus) avStatus.textContent = 'Publishing video link…';
-    try {
-      const fd = new FormData(avForm);
-      const res = await fetch('/api/admin', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...adminHeaders() },
-        body: JSON.stringify({
-          action: 'add_video',
-          youtube_url: fd.get('youtube_url'),
-          title: fd.get('title'),
-          description: fd.get('description'),
-          when_recorded: fd.get('when_recorded'),
-        }),
-      });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) throw new Error(data.error || 'Could not publish video.');
-      avForm.reset();
-      if (avStatus) avStatus.textContent = 'Video link published to /videos/.';
-    } catch (err) {
-      if (avStatus) avStatus.textContent = err instanceof Error ? err.message : 'Could not publish video.';
-    } finally {
-      if (avBtn) avBtn.disabled = false;
-    }
-  });
-
-  if (location.hash === '#admin') openAdmin();
 </script>
 
 <style>
-  .center { text-align: center; }
   .page-head { padding-bottom: var(--space-m); }
   .tribute-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
     align-items: start;
     gap: var(--space-m);
     padding-bottom: var(--space-xl);
   }
-  /* Keep dynamically hydrated Supabase tributes pixel-identical to static TributeCard items */
+  .center { text-align: center; }
+  .write-copy { margin-block: var(--space-s) var(--space-m); color: var(--ink-soft); }
+  .button-row--center { justify-content: center; }
+
+  .submit-box {
+    margin-top: var(--space-l);
+    padding: var(--space-m);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: #fffdf9;
+    box-shadow: var(--shadow);
+  }
+  .submit-gate { margin: 0; text-align: center; color: var(--ink-soft); font-size: var(--step--1); }
+  .submit-form { display: grid; gap: var(--space-s); }
+  .submit-form__title { margin: 0; font-size: var(--step-1); color: var(--navy); }
+  .submit-form__note { margin: 0; font-size: var(--step--1); color: var(--ink-soft); }
+  .hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-s); }
+  .field { display: grid; gap: 0.3rem; }
+  .field label { font-size: var(--step--1); font-weight: 600; color: var(--navy); }
+  .opt { font-weight: 400; color: var(--ink-soft); }
+  .field input[type="text"], .field textarea {
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: calc(var(--radius) - 2px);
+    background: #fff;
+    font: inherit;
+    color: var(--ink);
+  }
+  .field__hint { margin: 0; font-size: var(--step--1); color: var(--ink-soft); }
+  .file-preview { display: flex; align-items: center; gap: var(--space-s); margin-top: 0.35rem; }
+  .file-preview img { width: 84px; height: 84px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+  .link-btn { border: 0; background: none; color: var(--wine); font: inherit; font-size: var(--step--1); text-decoration: underline; cursor: pointer; }
+  .submit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); margin-top: var(--space-xs); }
+  .form-status { margin: 0; font-size: var(--step--1); color: var(--navy); }
+
+  .admin-entry { margin-top: var(--space-m); text-align: center; }
+  .admin-entry__link {
+    font-size: 0.82rem;
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  /* Match TributeCard styling for dynamically appended CMS tributes */
   .tribute-grid :global(.tribute[data-live-tribute]) {
     padding: var(--space-m);
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: #fffdf9;
     box-shadow: var(--shadow);
+    overflow-wrap: anywhere;
   }
   .tribute-grid :global(.tribute[data-live-tribute] .tribute__head) {
     display: flex;
@@ -796,12 +394,16 @@ const mailSubject = encodeURIComponent(`Tribute for ${person.fullName}`);
     gap: var(--space-s);
     margin-bottom: var(--space-s);
   }
+  .tribute-grid :global(.tribute[data-live-tribute] .tribute__photo),
   .tribute-grid :global(.tribute[data-live-tribute] .tribute__monogram) {
     flex: none;
     width: 72px;
     height: 72px;
     border-radius: 50%;
+    object-fit: cover;
     border: 2px solid var(--gold-soft);
+  }
+  .tribute-grid :global(.tribute[data-live-tribute] .tribute__monogram) {
     display: grid;
     place-items: center;
     background: var(--wine);
@@ -849,91 +451,5 @@ const mailSubject = encodeURIComponent(`Tribute for ${person.fullName}`);
     border-color: var(--navy);
     color: #fff;
   }
-  .write-copy { margin-block: var(--space-s) var(--space-m); color: var(--ink-soft); }
-  .button-row--center { justify-content: center; }
-
-  .submit-box {
-    margin-top: var(--space-l);
-    padding: var(--space-m);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--ivory);
-    box-shadow: var(--shadow);
-  }
-  .submit-gate { text-align: center; font-size: var(--step--1); color: var(--ink-soft); }
-  .submit-form { display: grid; gap: var(--space-s); }
-  .submit-form__title { font-size: var(--step-2); }
-  .submit-form__note, .admin-note { font-size: var(--step--1); color: var(--ink-soft); }
-  .hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-  .form-row { display: grid; gap: var(--space-s); grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
-  .field { display: grid; gap: 0.3rem; }
-  .field label { font-size: var(--step--1); font-weight: 600; color: var(--navy-deep); }
-  .opt { font-weight: 400; color: var(--ink-soft); }
-  .field input[type='text'],
-  .field input[type='url'],
-  .field input[type='password'],
-  .field textarea {
-    width: 100%;
-    padding: 0.65rem 0.8rem;
-    border: 1px solid rgb(123 74 43 / 35%);
-    border-radius: calc(var(--radius) - 2px);
-    background: #fff;
-    color: var(--ink);
-  }
-  .field textarea { resize: vertical; min-height: 7.5rem; }
-  .field__hint { font-size: var(--step--1); color: var(--brown); min-height: 1.2em; }
-  .file-preview { display: flex; align-items: center; gap: var(--space-s); margin-top: 0.3rem; }
-  .file-preview img { width: 96px; height: 72px; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); }
-  .link-btn { background: none; border: 0; color: var(--brown); text-decoration: underline; cursor: pointer; font-size: var(--step--1); padding: 0.4rem 0; }
-  .submit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); margin-top: var(--space-xs); }
-  .form-status { font-size: var(--step--1); color: var(--navy); }
-
-  .admin-entry { text-align: center; margin-top: var(--space-m); }
-  .admin-entry__btn {
-    background: none;
-    border: 0;
-    color: var(--ink-soft);
-    font-size: 0.85rem;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-    cursor: pointer;
-    opacity: 0.72;
-  }
-  .admin-entry__btn:hover { opacity: 1; color: var(--navy); }
-
-  .admin-dialog {
-    position: fixed;
-    inset: 0;
-    margin: auto;
-    width: min(94vw, 48rem);
-    max-height: 90dvh;
-    overflow: auto;
-    padding: var(--space-m);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--ivory);
-    color: var(--ink);
-    box-shadow: 0 20px 60px rgb(12 18 36 / 40%);
-  }
-  .admin-dialog::backdrop { background: rgb(12 18 36 / 75%); }
-  .admin-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-s); margin-bottom: var(--space-m); }
-  .admin-dialog__close { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 1.4rem; cursor: pointer; }
-  .admin-auth { display: grid; gap: var(--space-s); }
-  .admin-auth__row { display: flex; flex-wrap: wrap; gap: var(--space-s); }
-  .admin-auth__row input { flex: 1 1 16rem; padding: 0.65rem 0.8rem; border: 1px solid var(--line); border-radius: calc(var(--radius) - 2px); background: #fff; }
-  .admin-body { display: grid; gap: var(--space-m); }
-  .admin-card { display: grid; gap: var(--space-s); padding: var(--space-m); border: 1px solid var(--line); border-radius: var(--radius); background: #fffdf9; }
-  .admin-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-s); }
-  .admin-form { display: grid; gap: var(--space-s); }
-  .admin-list { display: grid; gap: var(--space-s); }
-  .admin-item { display: grid; gap: 0.45rem; padding: var(--space-s); border: 1px solid var(--line); border-radius: calc(var(--radius) - 2px); background: var(--ivory); }
-  .admin-item__head { display: flex; justify-content: space-between; gap: var(--space-s); align-items: center; }
-  .admin-item__body { font-size: var(--step--1); white-space: pre-wrap; }
-  .admin-item__img { width: 160px; height: 120px; object-fit: cover; border-radius: 4px; }
-  .admin-item__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
-  .badge { font-size: 0.78rem; padding: 0.15rem 0.55rem; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.06em; }
-  .badge--pending { background: #fff1c2; color: #7a4c00; }
-  .badge--approved { background: #d9f2e1; color: #1f5c35; }
-  .badge--rejected { background: #f8d8dc; color: #7a1e28; }
-  .check-row { display: flex; align-items: center; gap: 0.55rem; font-size: var(--step--1); }
+  .tribute-grid :global(.tribute[data-live-tribute] .tribute__map) { font-size: var(--step--1); margin: 0; }
 </style>

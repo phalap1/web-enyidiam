@@ -133,12 +133,15 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  // Never intercept live API routes or private archive downloads
+  // Never intercept admin routes, private archive downloads, pending uploads, or live JSON APIs
+  // (Approved R2 media under /api/media-file/gallery/ and /tributes/ CAN be cached for offline viewing.)
   if (
     url.origin === SCOPE.origin &&
-    (url.pathname.startsWith('/api/') ||
+    (url.pathname.startsWith('/admin') ||
       url.pathname.startsWith('/family-archive') ||
-      url.pathname === '/family-tree.svg')
+      url.pathname === '/family-tree.svg' ||
+      url.pathname.startsWith('/api/media-file/pending/') ||
+      (url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/media-file/')))
   ) {
     return;
   }
