@@ -357,9 +357,15 @@ import { person } from '../data/site';
     authStatus.textContent = 'Connecting…';
     try {
       const res = await fetch('/api/admin', { headers: authHeaders() });
-      const data = await res.json().catch(() => ({}));
+      const rawText = await res.text();
+      let data: Record<string, any> = {};
+      try { data = JSON.parse(rawText); } catch { /* non-JSON edge error */ }
       if (!res.ok) {
-        authStatus.textContent = data.error || 'Enter your admin token to unlock.';
+        authStatus.textContent =
+          data.error ||
+          (res.status === 401
+            ? 'Unauthorized — check your admin token.'
+            : `Server error (HTTP ${res.status}): ${rawText.slice(0, 140) || 'check Cloudflare Secrets & Supabase'}`);
         return false;
       }
       state = {
@@ -1066,6 +1072,18 @@ import { person } from '../data/site';
     editFields.appendChild(wrap);
   }
 
+  function addCheckbox(labelText: string, name: string, checked: boolean) {
+    const lbl = document.createElement('label');
+    lbl.className = 'check-row';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.name = name;
+    cb.value = 'yes';
+    cb.checked = checked;
+    lbl.append(cb, document.createTextNode(` ${labelText}`));
+    editFields.appendChild(lbl);
+  }
+
   function openTributeEditor(t: Record<string, any>) {
     editTitle.textContent = `Edit Tribute — ${t.name}`;
     editFields.replaceChildren();
@@ -1077,8 +1095,11 @@ import { person } from '../data/site';
     addField('Pull quote', 'pull_quote', t.pull_quote || '');
     addField('Family map Person ID', 'person_id', t.person_id || '');
     addField('Photo caption', 'image_caption', t.image_caption || '');
+    addField('Photo alt text', 'image_alt', t.image_alt || '');
     addField('Display order', 'display_order', String(t.display_order ?? 100), 'number');
     addField('Status', 'status', t.status || 'approved', 'select', ['approved', 'pending', 'rejected']);
+    addCheckbox('Feature in homepage spotlight', 'featured', Boolean(t.featured));
+    addCheckbox('Display photo as round author headshot', 'avatar_mode', Boolean(t.avatar_mode));
 
     activeEditSubmit = async (fd) => {
       await apiJson({
@@ -1091,8 +1112,11 @@ import { person } from '../data/site';
         pull_quote: String(fd.get('pull_quote') || ''),
         person_id: String(fd.get('person_id') || ''),
         image_caption: String(fd.get('image_caption') || ''),
+        image_alt: String(fd.get('image_alt') || ''),
         display_order: Number(fd.get('display_order')) || 100,
         status: String(fd.get('status') || 'approved'),
+        featured: fd.get('featured') === 'yes',
+        avatar_mode: fd.get('avatar_mode') === 'yes',
       });
     };
     editDialog.showModal();
@@ -1109,6 +1133,11 @@ import { person } from '../data/site';
     addField('Year / Era', 'when_recorded', m.when_recorded || '');
     addField('Display order', 'display_order', String(m.display_order ?? 100), 'number');
     addField('Status', 'status', m.status || 'approved', 'select', ['approved', 'pending', 'rejected']);
+    addCheckbox(
+      m.kind === 'video' ? 'Feature on homepage' : 'Pin to homepage Bento grid',
+      'show_on_home',
+      Boolean(m.show_on_home),
+    );
 
     activeEditSubmit = async (fd) => {
       await apiJson({
@@ -1121,6 +1150,7 @@ import { person } from '../data/site';
         when_recorded: String(fd.get('when_recorded') || ''),
         display_order: Number(fd.get('display_order')) || 100,
         status: String(fd.get('status') || 'approved'),
+        show_on_home: fd.get('show_on_home') === 'yes',
       });
     };
     editDialog.showModal();

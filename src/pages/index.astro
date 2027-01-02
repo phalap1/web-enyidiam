@@ -111,35 +111,91 @@ const featuredVideo = videos[0];
 </BaseLayout>
 
 <script>
-  import { createPhotoTile, createVideoFigure, type CmsPhoto, type CmsVideo } from '../lib/render-cards';
+  import {
+    createPhotoTile,
+    createVideoFigure,
+    type CmsPhoto,
+    type CmsTribute,
+    type CmsVideo,
+  } from '../lib/render-cards';
 
-  // Hydrate homepage Bento Box & featured video when controlled by the unified CMS
+  function tributeExcerpt(t: CmsTribute): string {
+    if (t.pullQuote) return t.pullQuote;
+    const flat = t.body.replace(/\s+/g, ' ').trim();
+    const m = flat.match(/^.{40,180}?[.!?](?:\s|$)/);
+    if (m) return m[0].trim();
+    return flat.length > 170 ? `${flat.slice(0, 167).trim()}…` : flat;
+  }
+
+  // Hydrate homepage Bento Box, featured video, and tribute spotlights from the unified CMS
   (async () => {
     try {
-      const res = await fetch('/api/media', { headers: { Accept: 'application/json' } });
-      if (!res.ok) return;
-      const data = (await res.json()) as {
-        cmsPrimary?: { photos?: boolean; videos?: boolean };
-        homePhotos?: CmsPhoto[];
-        videos?: CmsVideo[];
-      };
+      const [mRes, tRes] = await Promise.all([
+        fetch('/api/media', { headers: { Accept: 'application/json' } }),
+        fetch('/api/tributes', { headers: { Accept: 'application/json' } }),
+      ]);
 
-      const previewList = document.querySelector<HTMLUListElement>(
-        '[data-gallery][data-variant="preview"] .gallery__list',
-      );
-      if (previewList && data.cmsPrimary?.photos && data.homePhotos?.length) {
-        previewList.replaceChildren();
-        for (const p of data.homePhotos.slice(0, 8)) {
-          previewList.appendChild(createPhotoTile(p));
+      if (mRes.ok) {
+        const data = (await mRes.json()) as {
+          cmsPrimary?: { photos?: boolean; videos?: boolean };
+          homePhotos?: CmsPhoto[];
+          videos?: CmsVideo[];
+        };
+
+        const previewList = document.querySelector<HTMLUListElement>(
+          '[data-gallery][data-variant="preview"] .gallery__list',
+        );
+        if (previewList && data.cmsPrimary?.photos && data.homePhotos?.length) {
+          previewList.replaceChildren();
+          for (const p of data.homePhotos.slice(0, 8)) {
+            previewList.appendChild(createPhotoTile(p));
+          }
+          previewList.dataset.count = String(previewList.children.length);
         }
-        previewList.dataset.count = String(previewList.children.length);
+
+        const videoSlot = document.querySelector<HTMLElement>('[data-home-video]');
+        if (videoSlot && data.cmsPrimary?.videos && data.videos?.length) {
+          const pick = data.videos.find((v) => v.showOnHome) || data.videos[0];
+          if (pick) {
+            videoSlot.replaceChildren(createVideoFigure(pick));
+          }
+        }
       }
 
-      const videoSlot = document.querySelector<HTMLElement>('[data-home-video]');
-      if (videoSlot && data.cmsPrimary?.videos && data.videos?.length) {
-        const pick = data.videos.find((v) => v.showOnHome) || data.videos[0];
-        if (pick) {
-          videoSlot.replaceChildren(createVideoFigure(pick));
+      if (tRes.ok) {
+        const tData = (await tRes.json()) as {
+          cmsPrimary?: { tributes?: boolean };
+          tributes?: CmsTribute[];
+        };
+        if (tData.cmsPrimary?.tributes && tData.tributes?.length) {
+          const spots = [...document.querySelectorAll<HTMLElement>('tribute-spotlight')];
+          const featured = tData.tributes.filter((t) => t.featured);
+          const pool = featured.length >= spots.length ? featured : tData.tributes;
+          spots.forEach((spot, idx) => {
+            const pick = pool[(idx + Math.floor(Math.random() * pool.length)) % pool.length];
+            const visible = spot.querySelector<HTMLElement>('.spot__item:not([hidden])') || spot.querySelector<HTMLElement>('.spot__item');
+            if (!pick || !visible) return;
+            for (const item of spot.querySelectorAll<HTMLElement>('.spot__item')) {
+              item.hidden = item !== visible;
+            }
+            const quoteP = visible.querySelector<HTMLElement>('.spot__quote p');
+            const nameEl = visible.querySelector<HTMLElement>('.spot__name');
+            const relEl = visible.querySelector<HTMLElement>('.spot__relation');
+            const moreEl = visible.querySelector<HTMLAnchorElement>('.spot__more');
+            const photoEl = visible.querySelector<HTMLImageElement>('.spot__photo');
+            if (quoteP) quoteP.textContent = tributeExcerpt(pick);
+            if (nameEl) nameEl.textContent = pick.name;
+            if (relEl) relEl.textContent = pick.relation;
+            if (moreEl) moreEl.href = `/tributes/#tribute-${pick.id.slice(0, 8)}`;
+            if (photoEl) {
+              if (pick.avatarMode && (pick.thumbUrl || pick.imageUrl)) {
+                photoEl.src = pick.thumbUrl || pick.imageUrl!;
+                photoEl.hidden = false;
+              } else {
+                photoEl.hidden = true;
+              }
+            }
+          });
         }
       }
     } catch {

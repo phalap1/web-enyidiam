@@ -6,6 +6,7 @@ import {
   checkAdmin,
   deleteMediaObjects,
   detectImageMime,
+  diagnoseConfig,
   fetchYoutubeOembed,
   getSiteSettings,
   hasR2,
@@ -84,63 +85,76 @@ export async function onRequestGet({ request, env }: PagesContext): Promise<Resp
 
   const cfg = supabaseConfig(env);
   if (!cfg) {
-    return json({ ok: false, error: 'Supabase is not configured.' }, 503, {
+    return json({ ok: false, error: diagnoseConfig(env) }, 503, {
       'Cache-Control': 'no-store',
     });
   }
 
-  const [settings, tRes, mRes] = await Promise.all([
-    getSiteSettings(cfg),
-    restFetch(cfg, 'tributes?select=*&order=display_order.asc,created_at.desc&limit=500'),
-    restFetch(cfg, 'site_media?select=*&order=display_order.asc,created_at.desc&limit=500'),
-  ]);
+  try {
+    const [settings, tRes, mRes] = await Promise.all([
+      getSiteSettings(cfg),
+      restFetch(cfg, 'tributes?select=*&order=display_order.asc,created_at.desc&limit=500'),
+      restFetch(cfg, 'site_media?select=*&order=display_order.asc,created_at.desc&limit=500'),
+    ]);
 
-  if (!tRes.ok || !mRes.ok) {
-    return json({ ok: false, error: 'Could not load CMS records.' }, 502, {
-      'Cache-Control': 'no-store',
-    });
+    if (!tRes.ok || !mRes.ok) {
+      return json(
+        {
+          ok: false,
+          error: `Supabase query failed (tributes HTTP ${tRes.status}, site_media HTTP ${mRes.status}). Check PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, and confirm SQL migrations 001 & 002 were run.`,
+        },
+        502,
+        { 'Cache-Control': 'no-store' },
+      );
+    }
+
+    const tributes = (await tRes.json()) as Record<string, any>[];
+    const media = (await mRes.json()) as Record<string, any>[];
+
+    const urlMap = await resolveMediaUrls(
+      cfg,
+      [
+        ...tributes.flatMap((t) => [
+          { key: t.image_path, backend: t.storage_backend },
+          { key: t.thumb_path, backend: t.storage_backend },
+        ]),
+        ...media.flatMap((m) => [
+          { key: m.hd_path || m.image_path, backend: m.storage_backend },
+          { key: m.thumb_path, backend: m.storage_backend },
+        ]),
+      ],
+      1800,
+    );
+
+    return json(
+      {
+        ok: true,
+        actor: auth.actor,
+        storageMode: hasR2(env) ? 'r2' : 'supabase',
+        submissionsLive: settings.submissionsLive,
+        cmsPrimary: settings.cmsPrimary,
+        tributes: tributes.map((t) => {
+          const hdUrl = t.image_path ? urlMap.get(t.image_path) ?? null : null;
+          const thumbUrl = (t.thumb_path ? urlMap.get(t.thumb_path) : null) ?? hdUrl;
+          return { ...t, imageUrl: hdUrl, thumbUrl };
+        }),
+        media: media.map((m) => {
+          const hdKey = m.hd_path || m.image_path;
+          const hdUrl = hdKey ? urlMap.get(hdKey) ?? null : null;
+          const thumbUrl = (m.thumb_path ? urlMap.get(m.thumb_path) : null) ?? hdUrl;
+          return { ...m, imageUrl: hdUrl, hdUrl, thumbUrl };
+        }),
+      },
+      200,
+      { 'Cache-Control': 'no-store' },
+    );
+  } catch (err) {
+    return json(
+      { ok: false, error: err instanceof Error ? err.message : 'Unexpected server error.' },
+      500,
+      { 'Cache-Control': 'no-store' },
+    );
   }
-
-  const tributes = (await tRes.json()) as Record<string, any>[];
-  const media = (await mRes.json()) as Record<string, any>[];
-
-  const urlMap = await resolveMediaUrls(
-    cfg,
-    [
-      ...tributes.flatMap((t) => [
-        { key: t.image_path, backend: t.storage_backend },
-        { key: t.thumb_path, backend: t.storage_backend },
-      ]),
-      ...media.flatMap((m) => [
-        { key: m.hd_path || m.image_path, backend: m.storage_backend },
-        { key: m.thumb_path, backend: m.storage_backend },
-      ]),
-    ],
-    1800,
-  );
-
-  return json(
-    {
-      ok: true,
-      actor: auth.actor,
-      storageMode: hasR2(env) ? 'r2' : 'supabase',
-      submissionsLive: settings.submissionsLive,
-      cmsPrimary: settings.cmsPrimary,
-      tributes: tributes.map((t) => {
-        const hdUrl = t.image_path ? urlMap.get(t.image_path) ?? null : null;
-        const thumbUrl = (t.thumb_path ? urlMap.get(t.thumb_path) : null) ?? hdUrl;
-        return { ...t, imageUrl: hdUrl, thumbUrl };
-      }),
-      media: media.map((m) => {
-        const hdKey = m.hd_path || m.image_path;
-        const hdUrl = hdKey ? urlMap.get(hdKey) ?? null : null;
-        const thumbUrl = (m.thumb_path ? urlMap.get(m.thumb_path) : null) ?? hdUrl;
-        return { ...m, imageUrl: hdUrl, hdUrl, thumbUrl };
-      }),
-    },
-    200,
-    { 'Cache-Control': 'no-store' },
-  );
 }
 
 export async function onRequestPost({ request, env }: PagesContext): Promise<Response> {

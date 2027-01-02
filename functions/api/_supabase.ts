@@ -59,10 +59,35 @@ export function hasR2(env: Env): boolean {
 }
 
 export function supabaseConfig(env: Env): { url: string; serviceKey: string } | null {
-  const url = (env.SUPABASE_URL || env.PUBLIC_SUPABASE_URL || '').replace(/\/+$/, '');
-  const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  if (!url || !serviceKey) return null;
-  return { url, serviceKey };
+  const rawUrl = (env.SUPABASE_URL || env.PUBLIC_SUPABASE_URL || '').trim().replace(/^['"]|['"]$/g, '').replace(/\/+$/, '');
+  const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim().replace(/^['"]|['"]$/g, '');
+  if (!rawUrl || !serviceKey) return null;
+  const normalizedUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+  try {
+    const parsed = new URL(normalizedUrl);
+    if (!parsed.hostname || !parsed.hostname.includes('.')) return null;
+    // Reject keys with embedded newlines/control chars that cause Worker 1101 header errors
+    if (/[\r\n\x00-\x1f]/.test(serviceKey)) return null;
+    return { url: `${parsed.protocol}//${parsed.host}`, serviceKey };
+  } catch {
+    return null;
+  }
+}
+
+export function diagnoseConfig(env: Env): string {
+  const rawUrl = (env.SUPABASE_URL || env.PUBLIC_SUPABASE_URL || '').trim();
+  const rawKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!rawUrl) return 'PUBLIC_SUPABASE_URL secret is missing in Cloudflare Pages.';
+  if (!rawKey) return 'SUPABASE_SERVICE_ROLE_KEY secret is missing in Cloudflare Pages.';
+  if (/[\r\n]/.test(rawKey)) return 'SUPABASE_SERVICE_ROLE_KEY contains a newline character; re-save it cleanly.';
+  const normalized = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+  try {
+    const u = new URL(normalized);
+    if (!u.hostname.includes('.')) return 'PUBLIC_SUPABASE_URL is not a valid https://xxxx.supabase.co URL.';
+  } catch {
+    return 'PUBLIC_SUPABASE_URL is not a valid URL (did it get swapped with an API key?).';
+  }
+  return 'Supabase configuration looks valid.';
 }
 
 export function json(
@@ -91,10 +116,18 @@ export async function restFetch(
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  return fetch(`${cfg.url}/rest/v1/${path.replace(/^\/+/, '')}`, {
-    ...init,
-    headers,
-  });
+  try {
+    return await fetch(`${cfg.url}/rest/v1/${path.replace(/^\/+/, '')}`, {
+      ...init,
+      headers,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Network error';
+    return new Response(JSON.stringify({ error: `Upstream fetch failed: ${msg}` }), {
+      status: 502,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
 }
 
 export async function createSignedUrls(
