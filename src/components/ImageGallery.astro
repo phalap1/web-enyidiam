@@ -81,7 +81,6 @@ const items = await Promise.all(
     </figure>
     <div class="lightbox__controls">
       <button type="button" class="lightbox__btn" data-prev aria-label="Previous photograph">‹</button>
-      <a class="lightbox__btn lightbox__btn--dl" data-download download aria-label="Download HD photograph" title="Download HD">↓</a>
       <form method="dialog"><button class="lightbox__btn" aria-label="Close">×</button></form>
       <button type="button" class="lightbox__btn" data-next aria-label="Next photograph">›</button>
     </div>
@@ -95,8 +94,9 @@ const items = await Promise.all(
     const img = document.createElement('img');
     img.className = 'lightbox__img';
     img.decoding = 'async';
+    img.draggable = false;
+    img.addEventListener('contextmenu', (e) => e.preventDefault());
     const cap = dialog?.querySelector<HTMLElement>('.lightbox__caption');
-    const dl = dialog?.querySelector<HTMLAnchorElement>('[data-download]');
     let current = 0;
     let loadSeq = 0;
 
@@ -114,15 +114,6 @@ const items = await Promise.all(
         img.src = thumb?.currentSrc || thumb?.src || fullHref;
         img.alt = thumb?.alt ?? '';
         cap.textContent = link.dataset.caption ?? thumb?.alt ?? '';
-        if (dl) {
-          const slug = (cap.textContent || `photo-${current + 1}`)
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-|-$/g, '')
-            .slice(0, 48);
-          dl.href = fullHref.includes('/api/media-file/') ? `${fullHref}${fullHref.includes('?') ? '&' : '?'}download=1` : fullHref;
-          dl.download = `nne-omereoha-${slug || current + 1}.webp`;
-        }
         const full = new Image();
         full.decoding = 'async';
         full.onload = () => {

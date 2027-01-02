@@ -14,11 +14,10 @@ interface Props {
 }
 
 const { id, title, description, duration, poster, sizes = '(min-width: 60rem) 46rem, 94vw' } = Astro.props;
-const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
 ---
 <figure class="yt" data-video-id={id}>
   <yt-facade data-id={id} data-title={title}>
-    <a class="yt__link" href={watchUrl} target="_blank" rel="noopener">
+    <button type="button" class="yt__link" aria-label={`Play video: ${title}`}>
       {poster ? (
         <Picture
           src={poster}
@@ -51,7 +50,7 @@ const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
         <span class="visually-hidden">Play video: </span>{title}
         {duration && <span class="yt__duration">{duration}</span>}
       </span>
-    </a>
+    </button>
   </yt-facade>
   {description && <figcaption class="yt__caption">{description}</figcaption>}
 </figure>
@@ -91,17 +90,16 @@ const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
       const thumb = this.querySelector<HTMLImageElement>('img[data-yt-thumb]');
       if (thumb && id) wireThumbFallback(thumb, id);
 
-      const link = this.querySelector('a');
-      if (!link || link.dataset.ytWired === '1') return;
-      link.dataset.ytWired = '1';
+      const trigger = this.querySelector<HTMLElement>('.yt__link');
+      if (!trigger || trigger.dataset.ytWired === '1') return;
+      trigger.dataset.ytWired = '1';
 
       // preconnect when the user looks like they will press play
       const warm = () => this.#warm();
-      link.addEventListener('pointerover', warm, { once: true, passive: true });
-      link.addEventListener('touchstart', warm, { once: true, passive: true });
-      link.addEventListener('focus', warm, { once: true });
-      link.addEventListener('click', (event) => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      trigger.addEventListener('pointerover', warm, { once: true, passive: true });
+      trigger.addEventListener('touchstart', warm, { once: true, passive: true });
+      trigger.addEventListener('focus', warm, { once: true });
+      trigger.addEventListener('click', (event) => {
         event.preventDefault();
         this.#activate();
       });
@@ -125,7 +123,7 @@ const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
       }
       const id = encodeURIComponent(this.dataset.id ?? '');
       const iframe = document.createElement('iframe');
-      iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1`;
+      iframe.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3`;
       iframe.title = this.dataset.title ?? 'YouTube video';
       iframe.allow = 'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen';
       iframe.allowFullscreen = true;
@@ -166,8 +164,15 @@ const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
     position: absolute;
     inset: 0;
     display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: #fff;
+    text-align: left;
     text-decoration: none;
+    cursor: pointer;
   }
 
   .yt__link picture,

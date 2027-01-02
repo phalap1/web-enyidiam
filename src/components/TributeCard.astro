@@ -46,7 +46,7 @@ const shortName = strippedName.split(/\s+/)[0] || d.name;
       aria-controls={`${tribute.id}-body`}
       hidden
     >Read more</button>
-    {d.personId && <p class="tribute__map"><a href={`${url('her-story')}#family-${d.personId}`}>Find {shortName} on the family map</a></p>}
+    {d.personId && <p class="tribute__map"><a href={`${url('her-story')}?from=tributes#family-${d.personId}`}>Find {shortName} on the family map</a></p>}
   </div>
 </article>
 

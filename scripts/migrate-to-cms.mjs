@@ -10,15 +10,54 @@
 //   npm run migrate:cms -- --storage=supabase   use Supabase private bucket instead of R2
 //   npm run migrate:cms -- --activate           also flip `cms_primary` = true for photos/tributes/videos
 import { createHash, createHmac } from 'node:crypto';
+import dns from 'node:dns';
+import https from 'node:https';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
+// Prefer IPv4 on IPv4-only ISP / mobile hotspot networks (avoids Node ENETUNREACH on AAAA records)
+dns.setDefaultResultOrder('ipv4first');
+
+function httpsRequest(urlStr, { method = 'GET', headers = {}, body = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlStr);
+    const req = https.request(
+      {
+        protocol: u.protocol,
+        hostname: u.hostname,
+        port: u.port || 443,
+        path: `${u.pathname}${u.search}`,
+        method,
+        headers,
+        family: 4,
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const buf = Buffer.concat(chunks);
+          const status = res.statusCode || 0;
+          resolve({
+            ok: status >= 200 && status < 300,
+            status,
+            text: async () => buf.toString('utf8'),
+          });
+        });
+      },
+    );
+    req.on('error', reject);
+    if (body) req.write(body);
+    req.end();
+  });
+}
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const activate = args.includes('--activate');
+const syncFamily = args.includes('--sync-family');
 const storageArg = args.find((a) => a.startsWith('--storage='))?.split('=')[1] || 'r2';
 
 async function loadEnvFile(filePath) {
@@ -152,7 +191,8 @@ for (let i = 0; i < tributeFiles.length; i++) {
     pullQuote: data.pullQuote ? cleanOneLine(data.pullQuote) : null,
     personId: data.personId ? cleanOneLine(data.personId) : null,
     featured: Boolean(data.featured),
-    displayOrder: Number.isFinite(data.order) ? data.order : (i + 1) * 10,
+    // Assign clean sequential order (10, 20, 30...) when Excel defaulted every row to 100
+    displayOrder: Number.isFinite(data.order) && data.order !== 100 ? data.order : (i + 1) * 10,
     photoPath,
     photoAlt: data.photoAlt ? String(data.photoAlt).trim() : null,
     body,
@@ -240,10 +280,11 @@ async function putToR2(objectKey, bytes, contentType = 'image/webp') {
     `AWS4-HMAC-SHA256 Credential=${r2AccessKey}/${credentialScope}, ` +
     `SignedHeaders=${signedHeaders}, Signature=${signature}`;
 
-  const res = await fetch(`https://${host}${canonicalUri}`, {
+  const res = await httpsRequest(`https://${host}${canonicalUri}`, {
     method: 'PUT',
     headers: {
       'Content-Type': contentType,
+      'Content-Length': String(bytes.length),
       'Cache-Control': 'public, max-age=31536000, immutable',
       'x-amz-content-sha256': payloadHash,
       'x-amz-date': amzDate,
@@ -258,12 +299,13 @@ async function putToR2(objectKey, bytes, contentType = 'image/webp') {
 
 async function putToSupabaseStorage(objectKey, bytes, contentType = 'image/webp') {
   const encodedKey = objectKey.split('/').map(encodeURIComponent).join('/');
-  const res = await fetch(`${supabaseUrl}/storage/v1/object/tribute-media/${encodedKey}`, {
+  const res = await httpsRequest(`${supabaseUrl}/storage/v1/object/tribute-media/${encodedKey}`, {
     method: 'POST',
     headers: {
       apikey: serviceKey,
       Authorization: `Bearer ${serviceKey}`,
       'Content-Type': contentType,
+      'Content-Length': String(bytes.length),
       'x-upsert': 'true',
     },
     body: bytes,
@@ -279,16 +321,63 @@ async function uploadBytes(objectKey, bytes) {
 }
 
 async function upsertRow(table, row, conflictCol = 'slug') {
-  const res = await fetch(`${supabaseUrl}/rest/v1/${table}?on_conflict=${conflictCol}`, {
-    method: 'POST',
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      'Content-Type': 'application/json',
-      Prefer: 'resolution=merge-duplicates,return=minimal',
-    },
-    body: JSON.stringify(row),
-  });
+  const payload = Buffer.from(JSON.stringify(row), 'utf8');
+  const authHeaders = {
+    apikey: serviceKey,
+    Authorization: `Bearer ${serviceKey}`,
+  };
+
+  // Primary-key tables (e.g. site_settings.key) support PostgREST ON CONFLICT directly;
+  // partial unique indexes (slug WHERE slug IS NOT NULL) use deterministic check -> PATCH or POST.
+  if (conflictCol === 'key') {
+    const res = await httpsRequest(`${supabaseUrl}/rest/v1/${table}?on_conflict=${conflictCol}`, {
+      method: 'POST',
+      headers: {
+        ...authHeaders,
+        'Content-Type': 'application/json',
+        'Content-Length': String(payload.length),
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: payload,
+    });
+    if (!res.ok) {
+      throw new Error(`Supabase upsert ${table} (${row[conflictCol]}) failed (${res.status}): ${await res.text()}`);
+    }
+    return;
+  }
+
+  const val = encodeURIComponent(String(row[conflictCol]));
+  const check = await httpsRequest(
+    `${supabaseUrl}/rest/v1/${table}?${conflictCol}=eq.${val}&select=id&limit=1`,
+    { method: 'GET', headers: authHeaders },
+  );
+  if (!check.ok) {
+    throw new Error(`Supabase lookup ${table} (${row[conflictCol]}) failed (${check.status}): ${await check.text()}`);
+  }
+  const existing = JSON.parse(await check.text());
+
+  const res = existing.length
+    ? await httpsRequest(`${supabaseUrl}/rest/v1/${table}?${conflictCol}=eq.${val}`, {
+        method: 'PATCH',
+        headers: {
+          ...authHeaders,
+          'Content-Type': 'application/json',
+          'Content-Length': String(payload.length),
+          Prefer: 'return=minimal',
+        },
+        body: payload,
+      })
+    : await httpsRequest(`${supabaseUrl}/rest/v1/${table}`, {
+        method: 'POST',
+        headers: {
+          ...authHeaders,
+          'Content-Type': 'application/json',
+          'Content-Length': String(payload.length),
+          Prefer: 'return=minimal',
+        },
+        body: payload,
+      });
+
   if (!res.ok) {
     throw new Error(`Supabase upsert ${table} (${row[conflictCol]}) failed (${res.status}): ${await res.text()}`);
   }
@@ -406,6 +495,34 @@ for (const v of allVideos) {
       extra_meta: { migratedFromRepo: true },
       status: 'approved',
     });
+  }
+}
+
+const familyJson = JSON.parse(await readFile(path.join(root, 'src/data/family.json'), 'utf8'));
+
+if (!dryRun) {
+  // Seed family_tree into site_settings if not already present (or when --sync-family is passed)
+  const fCheck = await httpsRequest(`${supabaseUrl}/rest/v1/site_settings?key=eq.family_tree&select=key&limit=1`, {
+    method: 'GET',
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+  });
+  const hasFamily = fCheck.ok && JSON.parse(await fCheck.text()).length > 0;
+  if (!hasFamily || syncFamily) {
+    await upsertRow(
+      'site_settings',
+      {
+        key: 'family_tree',
+        value: {
+          people: familyJson.people || [],
+          marriages: familyJson.marriages || [],
+          seededAt: new Date().toISOString(),
+        },
+      },
+      'key',
+    );
+    console.log(
+      `\nSeeded site_settings.family_tree (${(familyJson.people || []).length} people, ${(familyJson.marriages || []).length} marriages).`,
+    );
   }
 }
 

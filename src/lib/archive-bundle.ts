@@ -39,6 +39,8 @@ export interface ArchiveBundleOptions {
   photos: ArchivePhotoItem[];
   tributes: ArchiveTributeItem[];
   videos: ArchiveVideoItem[];
+  familyTreeSvg?: string;
+  familyTreeJson?: { people: unknown[]; marriages: unknown[] };
   onProgress?: (msg: string) => void;
 }
 
@@ -269,8 +271,17 @@ export async function downloadArchiveZip(opts: ArchiveBundleOptions): Promise<{
   }
 
   if (opts.includeKeepsakes) {
+    if (opts.familyTreeSvg) {
+      report('Packing live printable genealogy tree (SVG)…');
+      entries.push({ name: 'keepsakes/Nne-Omereoha-family-tree.svg', data: opts.familyTreeSvg });
+    }
+    if (opts.familyTreeJson) {
+      entries.push({
+        name: 'keepsakes/family-tree.json',
+        data: JSON.stringify({ exportedAt: new Date().toISOString(), ...opts.familyTreeJson }, null, 2),
+      });
+    }
     for (const asset of [
-      { url: '/family-tree.svg', out: 'keepsakes/Nne-Omereoha-family-tree.svg' },
       { url: '/burial-poster.jpg', out: 'keepsakes/Nne-Omereoha-burial-poster.jpg' },
       { url: '/funeral.ics', out: 'keepsakes/funeral.ics' },
     ]) {

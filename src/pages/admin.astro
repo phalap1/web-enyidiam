@@ -1,12 +1,19 @@
 ---
 // Single-admin unified CMS console for enyidianwosu.life/admin/
-// Controls tributes, crisp HD photos (single & sequential batch), YouTube videos (with oEmbed),
-// homepage Bento/featured placement, cms_primary staged cutover, and post-funeral ZIP backups.
+// Exclusive control over tributes, crisp HD photos (single & batch), YouTube videos,
+// live genealogy tree (people & marriages), homepage placement, cutover switches,
+// and admin-only HD / SVG / post-funeral ZIP downloads.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Ornament from '../components/Ornament.astro';
 import { person } from '../data/site';
+import initialFamily from '../data/family.json';
+
+const familySeedJson = JSON.stringify({
+  people: initialFamily.people ?? [],
+  marriages: initialFamily.marriages ?? [],
+});
 ---
-<BaseLayout title="Admin Console" description={`Family CMS and post-funeral archive controls for ${person.fullName}.`}>
+<BaseLayout title="Admin Console" description={`Family CMS, genealogy editor, and post-funeral archive for ${person.fullName}.`}>
   <Fragment slot="head">
     <meta name="robots" content="noindex, nofollow" />
   </Fragment>
@@ -17,7 +24,7 @@ import { person } from '../data/site';
       <h1>Memorial CMS &amp; Archive</h1>
       <Ornament />
       <p class="lead">
-        Manage every tribute, crisp HD photograph, YouTube video, homepage placement, and downloadable post-funeral backup from one place.
+        Manage tributes, crisp HD photographs, YouTube videos, the live genealogy tree, and admin-only keepsake downloads from one place.
       </p>
     </div>
   </header>
@@ -27,7 +34,7 @@ import { person } from '../data/site';
     <section class="panel panel--auth" data-auth-panel>
       <h2>Unlock Admin Console</h2>
       <p class="muted">
-        Enter the family admin token (stored only in this browser tab via <code>sessionStorage</code>) or sign in via Cloudflare Zero Trust Access.
+        Enter the family admin token (kept only in this tab via <code>sessionStorage</code>) or sign in via Cloudflare Zero Trust Access.
       </p>
       <form class="auth-form" data-auth-form>
         <label class="visually-hidden" for="adm-token">Admin token</label>
@@ -54,6 +61,7 @@ import { person } from '../data/site';
         <button type="button" role="tab" class="tab is-active" aria-selected="true" data-tab="tributes">Tributes</button>
         <button type="button" role="tab" class="tab" aria-selected="false" data-tab="photos">Photos (Batch HD)</button>
         <button type="button" role="tab" class="tab" aria-selected="false" data-tab="videos">Videos</button>
+        <button type="button" role="tab" class="tab" aria-selected="false" data-tab="family">Family Tree</button>
         <button type="button" role="tab" class="tab" aria-selected="false" data-tab="archive">Archive &amp; Cutover</button>
       </nav>
 
@@ -103,7 +111,7 @@ import { person } from '../data/site';
               </div>
               <div class="field">
                 <label for="ct-order">Display order (lower shows first)</label>
-                <input id="ct-order" name="display_order" type="number" value="100" />
+                <input id="ct-order" name="display_order" type="number" value="160" />
               </div>
             </div>
             <div class="field">
@@ -134,7 +142,10 @@ import { person } from '../data/site';
 
         <div class="panel">
           <div class="split-row">
-            <h2>All Tributes</h2>
+            <div>
+              <h2>All Tributes</h2>
+              <p class="hint">Lower order numbers appear first. Use ↑ / ↓ to reorder cleanly, or click Edit to rewrite any field.</p>
+            </div>
             <div class="filter-row" data-tribute-filters>
               <button type="button" class="pill-btn is-active" data-tfilter="all">All</button>
               <button type="button" class="pill-btn" data-tfilter="pending">Pending</button>
@@ -151,7 +162,7 @@ import { person } from '../data/site';
         <div class="panel">
           <h2>Single or Batch HD Photo Upload</h2>
           <p class="muted">
-            Select 1 or many photos at once. Each photo is encoded sequentially in your browser into a crisp <strong>1920px HD WebP</strong> + fast <strong>640px thumbnail</strong> so faces stay sharp without overloading low-RAM devices or mobile data. Every gallery photo must include Mama Enyidia.
+            Select 1 or many photos at once. Each photo is encoded sequentially into a crisp <strong>1920px HD WebP</strong> + fast <strong>640px thumbnail</strong> so faces stay sharp without lagging mobile devices. Every gallery photo must include Mama Enyidia.
           </p>
           <div class="batch-controls">
             <label class="button" for="batch-files">Choose photo(s)</label>
@@ -169,8 +180,10 @@ import { person } from '../data/site';
 
         <div class="panel">
           <div class="split-row">
-            <h2>Gallery Photo Library</h2>
-            <p class="muted">Toggle <strong>Home Bento</strong> on 4–8 photos to control the homepage Bento grid.</p>
+            <div>
+              <h2>Gallery Photo Library</h2>
+              <p class="muted">Toggle <strong>Home Bento</strong> on 4–8 photos to control the homepage Bento grid. HD downloads below are exclusive to this admin console.</p>
+            </div>
           </div>
           <div class="photo-grid" data-photos-list></div>
         </div>
@@ -181,7 +194,7 @@ import { person } from '../data/site';
         <div class="panel">
           <h2>Add YouTube Video (Auto HD Thumbnail &amp; Title)</h2>
           <p class="muted">
-            Paste any YouTube or Shorts link. Real YouTube HD thumbnails (<code>maxresdefault</code> → <code>sddefault</code> → <code>hqdefault</code>) are applied globally with zero mismatched placeholders.
+            Paste any YouTube or Shorts link. Real YouTube HD thumbnails load automatically, and visitors see an embedded play button without casual exposed YouTube watch links.
           </p>
           <form class="cms-form" data-video-form>
             <div class="form-row">
@@ -214,7 +227,7 @@ import { person } from '../data/site';
             <div class="form-row">
               <div class="field">
                 <label for="av-order">Display order</label>
-                <input id="av-order" name="display_order" type="number" value="100" />
+                <input id="av-order" name="display_order" type="number" value="10" />
               </div>
               <div class="field field--bottom">
                 <label class="check-row"><input type="checkbox" name="show_on_home" value="yes" /> <span>Feature on homepage</span></label>
@@ -244,18 +257,95 @@ import { person } from '../data/site';
         </div>
       </section>
 
-      <!-- TAB 4: POST-FUNERAL ARCHIVE & CUTOVER -->
+      <!-- TAB 4: GENEALOGY / FAMILY TREE EDITOR -->
+      <section class="tab-panel" data-panel="family" hidden>
+        <div class="panel guide-box">
+          <div class="split-row">
+            <h2>Genealogy Tree Editor &amp; Quick Guide</h2>
+            <span class="pill" data-family-status-pill>Checking…</span>
+          </div>
+          <ul class="guide-list">
+            <li><strong>Root person (`P001`):</strong> Always Mama Enyidia — her portrait stays pinned at the center of the map and cannot be deleted.</li>
+            <li><strong>Linking children &amp; grandchildren:</strong> When adding a child, pick their <strong>Father</strong> and/or <strong>Mother</strong> from the dropdowns (no need to memorize IDs) and set <strong>Sibling Order</strong> (`1, 2, 3…`) for birth order.</li>
+            <li><strong>Linking extended relatives (uncle, aunt, niece, cousin, sibling):</strong> Leave Father/Mother blank if unknown and choose <strong>Linked To</strong> + <strong>Relation Type</strong> instead.</li>
+            <li><strong>Status flags:</strong> Mark <em>Late</em> for departed relatives, <em>Pending</em> if you are still confirming a name, or <em>Private</em> to show only "Family member" publicly.</li>
+            <li><strong>Instant live updates &amp; admin-only exports:</strong> Every saved edit updates the interactive map on <code>/her-story/</code> and <code>/funeral/</code> immediately. Printable SVG &amp; PDF exports below are strictly admin-only.</li>
+          </ul>
+          <div class="actions">
+            <button type="button" class="button" data-add-person-btn>+ Add Person</button>
+            <button type="button" class="button button--ghost" data-add-marriage-btn>+ Add Marriage</button>
+            <button type="button" class="button button--ghost btn-sm" data-download-svg-btn>Download Tree (SVG)</button>
+            <button type="button" class="button button--ghost btn-sm" data-print-svg-btn>Print / Save PDF</button>
+            <button type="button" class="button button--ghost btn-sm" data-seed-family-btn hidden>Seed initial tree into database</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="split-row">
+            <h2>People on the Tree (<span data-people-count>0</span>)</h2>
+            <div class="family-controls">
+              <input type="search" placeholder="Search name, ID (e.g. P022), hometown…" data-family-search />
+              <div class="filter-row" data-family-filters>
+                <button type="button" class="pill-btn is-active" data-ffilter="all">All</button>
+                <button type="button" class="pill-btn" data-ffilter="living">Living</button>
+                <button type="button" class="pill-btn" data-ffilter="late">Late</button>
+                <button type="button" class="pill-btn" data-ffilter="pending">Pending</button>
+              </div>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="cms-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name &amp; Title</th>
+                  <th>Sex</th>
+                  <th>Parents / Link</th>
+                  <th>Order</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody data-people-tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="split-row">
+            <h2>Marriages (<span data-marriages-count>0</span>)</h2>
+            <button type="button" class="button button--ghost btn-sm" data-add-marriage-btn-2>+ Add Marriage</button>
+          </div>
+          <div class="table-scroll">
+            <table class="cms-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Husband</th>
+                  <th>Wife</th>
+                  <th>Wife #</th>
+                  <th>Year / Note</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody data-marriages-tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: POST-FUNERAL ARCHIVE & CUTOVER -->
       <section class="tab-panel" data-panel="archive" hidden>
         <div class="panel">
-          <h2>Post-Funeral Keepsake Archive (Single or Batch ZIP Backup)</h2>
+          <h2>Post-Funeral Keepsake Archive (Admin-Only Single or Batch ZIP)</h2>
           <p class="muted">
-            Download a complete, offline-ready backup containing crisp HD photos, a printable HTML Book of Tributes + raw JSON, YouTube video links index, printable SVG genealogy tree, and official burial poster.
+            Visitors can view the memorial cleanly without download links. Only you (in this console) can download single HD photos, the live printable SVG genealogy tree, or the complete offline-ready ZIP archive.
           </p>
           <div class="checks">
             <label class="check-row"><input type="checkbox" checked data-zip-photos /> <span>All approved HD photographs + gallery.json</span></label>
             <label class="check-row"><input type="checkbox" checked data-zip-tributes /> <span>All approved tributes (JSON + printable Memorial Book HTML + attached photos)</span></label>
             <label class="check-row"><input type="checkbox" checked data-zip-videos /> <span>All video links (JSON + clickable HTML index)</span></label>
-            <label class="check-row"><input type="checkbox" checked data-zip-keepsakes /> <span>Genealogy tree (.svg), burial poster (.jpg), calendar (.ics)</span></label>
+            <label class="check-row"><input type="checkbox" checked data-zip-keepsakes /> <span>Live printable genealogy tree (.svg + .json), burial poster (.jpg), calendar (.ics)</span></label>
           </div>
           <div class="actions">
             <button type="button" class="button" data-zip-btn>Download Full Memorial Archive (.zip)</button>
@@ -266,7 +356,7 @@ import { person } from '../data/site';
         <div class="panel">
           <h2>Unified CMS Cutover Switches (<code>cms_primary</code>)</h2>
           <p class="muted">
-            When OFF, visitors see the original repo items plus any newly added CMS items. After you run <code>npm run migrate:cms</code> and verify every photo, tribute, and video in the tabs above, enable these switches so the website renders 100% from this Admin Console (with zero duplicates).
+            When OFF, visitors see the original repo items plus any newly added CMS items. Once you verify your tributes, photos, and videos in the tabs above, enable these switches so the website renders 100% from this Admin Console (with zero duplicates).
           </p>
           <div class="checks">
             <label class="check-row"><input type="checkbox" data-primary-photos /> <span><strong>Gallery &amp; Homepage Bento</strong> served 100% from Admin CMS</span></label>
@@ -282,25 +372,38 @@ import { person } from '../data/site';
     </div>
   </div>
 
-  <!-- Shared Edit Dialog -->
+  <!-- Polished Memorial-Themed Edit Modal -->
   <dialog class="edit-dialog" data-edit-dialog aria-labelledby="edit-dialog-title">
     <div class="edit-dialog__head">
-      <h2 id="edit-dialog-title" data-edit-title>Edit Item</h2>
+      <div>
+        <p class="edit-dialog__eyebrow" data-edit-eyebrow>Edit Record</p>
+        <h2 id="edit-dialog-title" data-edit-title>Edit Item</h2>
+      </div>
       <button type="button" class="close-btn" data-edit-close aria-label="Close">×</button>
     </div>
-    <form class="cms-form" data-edit-form>
-      <div data-edit-fields></div>
-      <div class="actions">
-        <button type="submit" class="button" data-edit-save>Save changes</button>
+    <form class="edit-dialog__form" data-edit-form>
+      <div class="edit-dialog__body" data-edit-fields></div>
+      <div class="edit-dialog__foot">
         <p class="status" role="status" aria-live="polite" data-edit-status></p>
+        <div class="edit-dialog__btns">
+          <button type="button" class="button button--ghost btn-sm" data-edit-cancel>Cancel</button>
+          <button type="submit" class="button btn-sm" data-edit-save>Save changes</button>
+        </div>
       </div>
     </form>
   </dialog>
+
+  <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
+
+  <script type="application/json" id="family-seed-data" set:html={familySeedJson}></script>
 </BaseLayout>
 
 <script>
   import { prepareHdPhoto, formatKB, type CompressedImage } from '../lib/compress-image';
   import { downloadArchiveZip } from '../lib/archive-bundle';
+  import { buildFamilyTreeSvg } from '../lib/family-svg';
+  import { triggerBlobDownload } from '../lib/zip';
+  import { fullName, type Marriage, type Person } from '../lib/family-core';
 
   interface AdminState {
     storageMode: string;
@@ -308,7 +411,11 @@ import { person } from '../data/site';
     cmsPrimary: { photos: boolean; tributes: boolean; videos: boolean };
     tributes: Record<string, any>[];
     media: Record<string, any>[];
+    familyTree: { live: boolean; people: Person[]; marriages: Marriage[]; updatedAt: string | null };
   }
+
+  const seedRaw = document.getElementById('family-seed-data')?.textContent || '{}';
+  const seedFamily = JSON.parse(seedRaw) as { people: Person[]; marriages: Marriage[] };
 
   const TOKEN_KEY = 'memorial_admin_secret_v2';
   let token = sessionStorage.getItem(TOKEN_KEY) || '';
@@ -318,8 +425,11 @@ import { person } from '../data/site';
     cmsPrimary: { photos: false, tributes: false, videos: false },
     tributes: [],
     media: [],
+    familyTree: { live: false, people: seedFamily.people || [], marriages: seedFamily.marriages || [], updatedAt: null },
   };
   let tributeFilter = 'all';
+  let familyFilter = 'all';
+  let familyQuery = '';
 
   const authPanel = document.querySelector<HTMLElement>('[data-auth-panel]')!;
   const authForm = document.querySelector<HTMLFormElement>('[data-auth-form]')!;
@@ -328,6 +438,16 @@ import { person } from '../data/site';
   const workspace = document.querySelector<HTMLElement>('[data-workspace]')!;
   const storagePill = document.querySelector<HTMLElement>('[data-storage-pill]')!;
   const countsPill = document.querySelector<HTMLElement>('[data-counts-pill]')!;
+  const toastEl = document.querySelector<HTMLElement>('[data-toast]')!;
+
+  let toastTimer: number | null = null;
+  function showToast(msg: string, isError = false) {
+    toastEl.textContent = msg;
+    toastEl.classList.toggle('toast--err', isError);
+    toastEl.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => { toastEl.hidden = true; }, 4200);
+  }
 
   const authHeaders = (): Record<string, string> => (token ? { Authorization: `Bearer ${token}` } : {});
 
@@ -353,6 +473,16 @@ import { person } from '../data/site';
     return data;
   }
 
+  async function downloadAdminFile(url: string, filename: string) {
+    const dlUrl = url.includes('/api/media-file/')
+      ? `${url}${url.includes('?') ? '&' : '?'}download=1`
+      : url;
+    const res = await fetch(dlUrl, { headers: authHeaders() });
+    if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
+    const blob = await res.blob();
+    triggerBlobDownload(blob, filename);
+  }
+
   async function loadDashboard(): Promise<boolean> {
     authStatus.textContent = 'Connecting…';
     try {
@@ -368,12 +498,17 @@ import { person } from '../data/site';
             : `Server error (HTTP ${res.status}): ${rawText.slice(0, 140) || 'check Cloudflare Secrets & Supabase'}`);
         return false;
       }
+
+      const ft = data.familyTree || { live: false, people: [], marriages: [], updatedAt: null };
       state = {
         storageMode: data.storageMode || 'supabase',
         submissionsLive: Boolean(data.submissionsLive),
         cmsPrimary: data.cmsPrimary || { photos: false, tributes: false, videos: false },
         tributes: data.tributes || [],
         media: data.media || [],
+        familyTree: ft.live
+          ? ft
+          : { live: false, people: seedFamily.people || [], marriages: seedFamily.marriages || [], updatedAt: null },
       };
       authPanel.hidden = true;
       workspace.hidden = false;
@@ -381,7 +516,7 @@ import { person } from '../data/site';
       renderAll();
       return true;
     } catch {
-      authStatus.textContent = 'Could not reach /api/admin. Deploy to Cloudflare Pages or check your network.';
+      authStatus.textContent = 'Could not reach /api/admin. Check your internet connection.';
       return false;
     }
   }
@@ -407,7 +542,6 @@ import { person } from '../data/site';
     authStatus.textContent = 'Signed out.';
   });
 
-  // Auto-attempt unlock if token is in sessionStorage or Cloudflare Access is active
   if (token) {
     loadDashboard();
   } else {
@@ -439,7 +573,8 @@ import { person } from '../data/site';
 
     storagePill.textContent =
       state.storageMode === 'r2' ? 'Storage: Cloudflare R2 (HD)' : 'Storage: Supabase Fallback';
-    countsPill.textContent = `${state.tributes.length} tributes (${pendingCount} pending) · ${photos.length} photos · ${videos.length} videos`;
+    countsPill.textContent =
+      `${state.tributes.length} tributes (${pendingCount} pending) · ${photos.length} photos · ${videos.length} videos · ${state.familyTree.people.length} people`;
 
     const liveText = document.querySelector<HTMLElement>('[data-live-sub-text]')!;
     const liveBtn = document.querySelector<HTMLButtonElement>('[data-toggle-live-btn]')!;
@@ -455,15 +590,47 @@ import { person } from '../data/site';
     renderTributes();
     renderPhotos(photos);
     renderVideos(videos);
+    renderFamilyTree();
+  }
+
+  // ---------- Helper: Reorder neighboring items cleanly ----------
+  async function swapOrder(
+    list: Record<string, any>[],
+    idx: number,
+    dir: -1 | 1,
+    action: 'update_tribute' | 'update_media',
+  ) {
+    const targetIdx = idx + dir;
+    if (targetIdx < 0 || targetIdx >= list.length) return;
+    // Normalize sequential orders if two neighbors share the same number (e.g. both 100)
+    const normalized = list.map((item, i) => ({
+      id: item.id,
+      order: (i + 1) * 10,
+    }));
+    const tmp = normalized[idx].order;
+    normalized[idx].order = normalized[targetIdx].order;
+    normalized[targetIdx].order = tmp;
+
+    try {
+      await Promise.all([
+        apiJson({ action, id: normalized[idx].id, display_order: normalized[idx].order }),
+        apiJson({ action, id: normalized[targetIdx].id, display_order: normalized[targetIdx].order }),
+      ]);
+      showToast('Order updated — live for visitors.');
+      await loadDashboard();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update order.', true);
+    }
   }
 
   // ---------- Tributes Management ----------
   document.querySelector('[data-toggle-live-btn]')?.addEventListener('click', async () => {
     try {
       await apiJson({ action: 'toggle_submissions', enabled: !state.submissionsLive });
+      showToast(!state.submissionsLive ? 'Public submission form opened.' : 'Public submission form closed.');
       await loadDashboard();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Update failed');
+      showToast(err instanceof Error ? err.message : 'Update failed', true);
     }
   });
 
@@ -487,7 +654,7 @@ import { person } from '../data/site';
       return;
     }
 
-    for (const t of filtered) {
+    filtered.forEach((t, idx) => {
       const card = document.createElement('article');
       card.className = 'item-card';
 
@@ -507,16 +674,21 @@ import { person } from '../data/site';
         ft.textContent = 'featured';
         badges.appendChild(ft);
       }
+      if (t.person_id) {
+        const mp = document.createElement('span');
+        mp.className = 'badge';
+        mp.textContent = `Map ${t.person_id}`;
+        badges.appendChild(mp);
+      }
       const ord = document.createElement('span');
       ord.className = 'badge';
-      ord.textContent = `#${t.display_order ?? 100}`;
+      ord.textContent = `Order ${t.display_order ?? 100}`;
       badges.appendChild(ord);
       head.append(title, badges);
 
       const excerpt = document.createElement('p');
       excerpt.className = 'item-card__body';
       excerpt.textContent = t.body.length > 260 ? `${t.body.slice(0, 260)}…` : t.body;
-
       card.append(head, excerpt);
 
       if (t.thumbUrl || t.imageUrl) {
@@ -530,11 +702,12 @@ import { person } from '../data/site';
 
       const actions = document.createElement('div');
       actions.className = 'item-card__actions';
-      const mkBtn = (label: string, fn: () => void, cls = 'btn-xs') => {
+      const mkBtn = (label: string, fn: () => void, cls = 'btn-xs', disabled = false) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = cls;
         b.textContent = label;
+        b.disabled = disabled;
         b.addEventListener('click', fn);
         return b;
       };
@@ -542,29 +715,35 @@ import { person } from '../data/site';
       if (t.status !== 'approved') {
         actions.appendChild(mkBtn('Approve', async () => {
           await apiJson({ action: 'moderate', id: t.id, status: 'approved' });
+          showToast(`Approved tribute by ${t.name}.`);
           await loadDashboard();
         }, 'btn-xs btn-xs--ok'));
       }
       if (t.status !== 'rejected') {
-        actions.appendChild(mkBtn('Hide / Reject', async () => {
+        actions.appendChild(mkBtn('Hide', async () => {
           await apiJson({ action: 'moderate', id: t.id, status: 'rejected' });
+          showToast(`Hid tribute by ${t.name}.`);
           await loadDashboard();
         }));
       }
-      actions.appendChild(mkBtn(t.featured ? 'Unfeature' : 'Feature on Home', async () => {
+      actions.appendChild(mkBtn(t.featured ? '★ Featured' : 'Feature on Home', async () => {
         await apiJson({ action: 'update_tribute', id: t.id, featured: !t.featured });
+        showToast(t.featured ? 'Removed from homepage spotlight.' : 'Featured on homepage spotlight.');
         await loadDashboard();
-      }));
+      }, t.featured ? 'btn-xs btn-xs--ok' : 'btn-xs'));
+      actions.appendChild(mkBtn('↑', () => swapOrder(filtered, idx, -1, 'update_tribute'), 'btn-xs', idx === 0));
+      actions.appendChild(mkBtn('↓', () => swapOrder(filtered, idx, 1, 'update_tribute'), 'btn-xs', idx === filtered.length - 1));
       actions.appendChild(mkBtn('Edit', () => openTributeEditor(t)));
       actions.appendChild(mkBtn('Delete', async () => {
         if (!confirm(`Permanently delete tribute by ${t.name}?`)) return;
         await apiJson({ action: 'delete_tribute', id: t.id });
+        showToast('Tribute deleted.');
         await loadDashboard();
       }, 'btn-xs btn-xs--danger'));
 
       card.appendChild(actions);
       list.appendChild(card);
-    }
+    });
   }
 
   // Create Tribute directly
@@ -606,7 +785,8 @@ import { person } from '../data/site';
       ctForm.reset();
       ctPrepared = null;
       ctFileHint.textContent = '';
-      ctStatus.textContent = 'Tribute published.';
+      ctStatus.textContent = '';
+      showToast('New tribute published live.');
       await loadDashboard();
     } catch (err) {
       ctStatus.textContent = err instanceof Error ? err.message : 'Publish failed.';
@@ -815,8 +995,9 @@ import { person } from '../data/site';
     }
 
     batchStatus.textContent = failCount
-      ? `Uploaded ${okCount}. ${failCount} failed — fix any warning and click Upload again to retry.`
+      ? `Uploaded ${okCount}. ${failCount} failed — fix any warning and click Upload again.`
       : `All ${okCount} HD photo(s) uploaded to the gallery.`;
+    if (okCount) showToast(`Uploaded ${okCount} HD photo(s).`);
     await loadDashboard();
   });
 
@@ -826,12 +1007,12 @@ import { person } from '../data/site';
     if (!photos.length) {
       const p = document.createElement('p');
       p.className = 'muted';
-      p.textContent = 'No CMS photos yet. Upload above or run `npm run migrate:cms` to import existing gallery photos.';
+      p.textContent = 'No CMS photos yet.';
       list.appendChild(p);
       return;
     }
 
-    for (const p of photos) {
+    photos.forEach((p, idx) => {
       const card = document.createElement('article');
       card.className = 'photo-card';
       const img = document.createElement('img');
@@ -845,7 +1026,7 @@ import { person } from '../data/site';
       cap.textContent = p.caption || p.title;
       const meta = document.createElement('p');
       meta.className = 'hint';
-      meta.textContent = `#${p.display_order ?? 100}${p.when_recorded ? ` · ${p.when_recorded}` : ''}${p.width ? ` · ${p.width}×${p.height}` : ''}`;
+      meta.textContent = `Order ${p.display_order ?? 100}${p.when_recorded ? ` · ${p.when_recorded}` : ''}${p.width ? ` · ${p.width}×${p.height}` : ''}`;
 
       const actions = document.createElement('div');
       actions.className = 'item-card__actions';
@@ -856,8 +1037,23 @@ import { person } from '../data/site';
       homeBtn.textContent = p.show_on_home ? '★ Home Bento' : 'Pin to Home';
       homeBtn.addEventListener('click', async () => {
         await apiJson({ action: 'update_media', id: p.id, show_on_home: !p.show_on_home });
+        showToast(p.show_on_home ? 'Unpinned from homepage Bento.' : 'Pinned to homepage Bento.');
         await loadDashboard();
       });
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'btn-xs';
+      upBtn.textContent = '↑';
+      upBtn.disabled = idx === 0;
+      upBtn.addEventListener('click', () => swapOrder(photos, idx, -1, 'update_media'));
+
+      const dnBtn = document.createElement('button');
+      dnBtn.type = 'button';
+      dnBtn.className = 'btn-xs';
+      dnBtn.textContent = '↓';
+      dnBtn.disabled = idx === photos.length - 1;
+      dnBtn.addEventListener('click', () => swapOrder(photos, idx, 1, 'update_media'));
 
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
@@ -865,30 +1061,39 @@ import { person } from '../data/site';
       editBtn.textContent = 'Edit';
       editBtn.addEventListener('click', () => openMediaEditor(p));
 
-      const dlA = document.createElement('a');
-      dlA.className = 'btn-xs';
-      dlA.href = p.hdUrl ? (p.hdUrl.includes('/api/media-file/') ? `${p.hdUrl}?download=1` : p.hdUrl) : '#';
-      dlA.download = `${(p.slug || p.id).slice(0, 40)}.webp`;
-      dlA.textContent = 'HD ↓';
+      const dlBtn = document.createElement('button');
+      dlBtn.type = 'button';
+      dlBtn.className = 'btn-xs';
+      dlBtn.textContent = 'HD ↓';
+      dlBtn.addEventListener('click', async () => {
+        if (!p.hdUrl) return;
+        try {
+          const safe = (p.slug || p.caption || p.id).replace(/[^a-z0-9]+/gi, '-').slice(0, 42);
+          await downloadAdminFile(p.hdUrl, `${safe}.webp`);
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : 'Download failed', true);
+        }
+      });
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
       delBtn.className = 'btn-xs btn-xs--danger';
       delBtn.textContent = 'Delete';
       delBtn.addEventListener('click', async () => {
-        if (!confirm(`Permanently delete "${p.caption || p.title}" and remove its HD file from storage?`)) return;
+        if (!confirm(`Permanently delete "${p.caption || p.title}" and remove its HD file from R2 storage?`)) return;
         await apiJson({ action: 'delete_media', id: p.id });
+        showToast('Photograph deleted from CMS & R2.');
         await loadDashboard();
       });
 
-      actions.append(homeBtn, editBtn, dlA, delBtn);
+      actions.append(homeBtn, upBtn, dnBtn, editBtn, dlBtn, delBtn);
       body.append(cap, meta, actions);
       card.append(img, body);
       list.appendChild(card);
-    }
+    });
   }
 
-  // ---------- Videos Management + Auto oEmbed ----------
+  // ---------- Videos Management ----------
   const videoForm = document.querySelector<HTMLFormElement>('[data-video-form]')!;
   const avUrl = document.querySelector<HTMLInputElement>('[data-av-url]')!;
   const avTitle = document.querySelector<HTMLInputElement>('[data-av-title]')!;
@@ -940,7 +1145,8 @@ import { person } from '../data/site';
       });
       videoForm.reset();
       oembedPreview.hidden = true;
-      avStatus.textContent = 'Video published.';
+      avStatus.textContent = '';
+      showToast('Video published live.');
       await loadDashboard();
     } catch (err) {
       avStatus.textContent = err instanceof Error ? err.message : 'Failed to save video.';
@@ -959,6 +1165,7 @@ import { person } from '../data/site';
       const fail = (data.results || []).length - ok;
       input.value = '';
       st.textContent = fail ? `Imported ${ok} video(s); ${fail} invalid link(s) skipped.` : `Imported ${ok} video(s).`;
+      if (ok) showToast(`Imported ${ok} video(s).`);
       await loadDashboard();
     } catch (err) {
       st.textContent = err instanceof Error ? err.message : 'Import failed.';
@@ -991,7 +1198,7 @@ import { person } from '../data/site';
       title.textContent = v.title;
       const meta = document.createElement('p');
       meta.className = 'hint';
-      meta.textContent = `ID: ${v.youtube_id} · #${v.display_order ?? 100}${v.when_recorded ? ` · ${v.when_recorded}` : ''}`;
+      meta.textContent = `ID: ${v.youtube_id} · Order ${v.display_order ?? 100}${v.when_recorded ? ` · ${v.when_recorded}` : ''}`;
 
       const actions = document.createElement('div');
       actions.className = 'item-card__actions';
@@ -1002,6 +1209,7 @@ import { person } from '../data/site';
       homeBtn.textContent = v.show_on_home ? '★ On Home' : 'Feature on Home';
       homeBtn.addEventListener('click', async () => {
         await apiJson({ action: 'update_media', id: v.id, show_on_home: !v.show_on_home });
+        showToast('Video placement updated.');
         await loadDashboard();
       });
 
@@ -1018,6 +1226,7 @@ import { person } from '../data/site';
       delBtn.addEventListener('click', async () => {
         if (!confirm(`Delete video "${v.title}"?`)) return;
         await apiJson({ action: 'delete_media', id: v.id });
+        showToast('Video deleted.');
         await loadDashboard();
       });
 
@@ -1028,78 +1237,324 @@ import { person } from '../data/site';
     }
   }
 
-  // ---------- Shared Edit Dialog ----------
+  // ---------- TAB 4: Live Genealogy / Family Tree Editor ----------
+  const peopleTbody = document.querySelector<HTMLElement>('[data-people-tbody]')!;
+  const marriagesTbody = document.querySelector<HTMLElement>('[data-marriages-tbody]')!;
+  const familyStatusPill = document.querySelector<HTMLElement>('[data-family-status-pill]')!;
+  const seedFamilyBtn = document.querySelector<HTMLButtonElement>('[data-seed-family-btn]')!;
+  const peopleCountEl = document.querySelector<HTMLElement>('[data-people-count]')!;
+  const marriagesCountEl = document.querySelector<HTMLElement>('[data-marriages-count]')!;
+
+  async function saveFamilyTreeToServer(people: Person[], marriages: Marriage[], toastMsg: string) {
+    await apiJson({ action: 'save_family_tree', people, marriages });
+    showToast(toastMsg);
+    await loadDashboard();
+  }
+
+  seedFamilyBtn.addEventListener('click', async () => {
+    seedFamilyBtn.disabled = true;
+    try {
+      await saveFamilyTreeToServer(
+        state.familyTree.people,
+        state.familyTree.marriages,
+        `Seeded ${state.familyTree.people.length} people & ${state.familyTree.marriages.length} marriages live.`,
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Seed failed', true);
+    } finally {
+      seedFamilyBtn.disabled = false;
+    }
+  });
+
+  document.querySelector<HTMLInputElement>('[data-family-search]')?.addEventListener('input', (e) => {
+    familyQuery = (e.target as HTMLInputElement).value.trim().toLowerCase();
+    renderFamilyTree();
+  });
+
+  document.querySelector('[data-family-filters]')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement)?.closest<HTMLButtonElement>('[data-ffilter]');
+    if (!btn) return;
+    familyFilter = btn.dataset.ffilter || 'all';
+    for (const b of document.querySelectorAll('[data-ffilter]')) b.classList.toggle('is-active', b === btn);
+    renderFamilyTree();
+  });
+
+  const nextPersonId = (): string => {
+    let max = 0;
+    for (const p of state.familyTree.people) {
+      const n = Number(p.id.replace(/^P/i, ''));
+      if (Number.isFinite(n) && n > max) max = n;
+    }
+    return `P${String(max + 1).padStart(3, '0')}`;
+  };
+
+  const nextMarriageId = (): string => {
+    let max = 0;
+    for (const m of state.familyTree.marriages) {
+      const n = Number(m.id.replace(/^M/i, ''));
+      if (Number.isFinite(n) && n > max) max = n;
+    }
+    return `M${String(max + 1).padStart(3, '0')}`;
+  };
+
+  document.querySelector('[data-add-person-btn]')?.addEventListener('click', () => openPersonEditor(null));
+  document.querySelector('[data-add-marriage-btn]')?.addEventListener('click', () => openMarriageEditor(null));
+  document.querySelector('[data-add-marriage-btn-2]')?.addEventListener('click', () => openMarriageEditor(null));
+
+  document.querySelector('[data-download-svg-btn]')?.addEventListener('click', () => {
+    const svg = buildFamilyTreeSvg(state.familyTree.people, state.familyTree.marriages);
+    triggerBlobDownload(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), 'Nne-Omereoha-family-tree.svg');
+    showToast('Downloaded live printable family tree (SVG).');
+  });
+
+  document.querySelector('[data-print-svg-btn]')?.addEventListener('click', () => {
+    const svg = buildFamilyTreeSvg(state.familyTree.people, state.familyTree.marriages);
+    const w = window.open('', '_blank', 'noopener');
+    if (!w) { showToast('Allow popups to open the print preview.', true); return; }
+    w.document.write(
+      `<!doctype html><html><head><title>Family Tree — Madam Enyidia Margaret Nwosu</title><style>body{margin:0;background:#fbf7f0;display:grid;place-items:center}svg{max-width:100%;height:auto}</style></head><body>${svg}</body></html>`,
+    );
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 250);
+  });
+
+  function renderFamilyTree() {
+    const { people, marriages, live } = state.familyTree;
+    const byId = new Map(people.map((p) => [p.id, p]));
+    familyStatusPill.textContent = live
+      ? `Live DB (${people.length} people · ${marriages.length} marriages)`
+      : `Preview from local seed — click "Seed initial tree" to make editable live`;
+    seedFamilyBtn.hidden = live;
+    peopleCountEl.textContent = String(people.length);
+    marriagesCountEl.textContent = String(marriages.length);
+
+    const filtered = people.filter((p) => {
+      if (familyFilter === 'living' && p.late !== false) return false;
+      if (familyFilter === 'late' && p.late !== true) return false;
+      if (familyFilter === 'pending' && !p.pending) return false;
+      if (familyQuery) {
+        const hay = [p.id, p.title, p.name, p.hometown, p.note, ...(p.otherNames || [])].filter(Boolean).join(' ').toLowerCase();
+        if (!hay.includes(familyQuery)) return false;
+      }
+      return true;
+    });
+
+    peopleTbody.replaceChildren();
+    for (const p of filtered) {
+      const tr = document.createElement('tr');
+      const td = (text: string, cls = '') => {
+        const c = document.createElement('td');
+        if (cls) c.className = cls;
+        c.textContent = text;
+        return c;
+      };
+
+      const parentsParts: string[] = [];
+      if (p.father) parentsParts.push(`F: ${byId.get(p.father)?.name || p.father}`);
+      if (p.mother) parentsParts.push(`M: ${byId.get(p.mother)?.name || p.mother}`);
+      if (p.linkedTo) parentsParts.push(`${p.link || 'Linked'}: ${byId.get(p.linkedTo)?.name || p.linkedTo}`);
+
+      const statusCell = document.createElement('td');
+      const b = document.createElement('span');
+      b.className = p.pending ? 'badge badge--pending' : p.late === true ? 'badge' : 'badge badge--approved';
+      b.textContent = p.pending ? 'Pending' : p.late === true ? 'Late' : p.late === false ? 'Living' : '—';
+      statusCell.appendChild(b);
+
+      const actCell = document.createElement('td');
+      actCell.className = 'table-actions';
+      const eBtn = document.createElement('button');
+      eBtn.type = 'button';
+      eBtn.className = 'btn-xs';
+      eBtn.textContent = 'Edit';
+      eBtn.addEventListener('click', () => openPersonEditor(p));
+      actCell.appendChild(eBtn);
+
+      if (p.id !== 'P001') {
+        const dBtn = document.createElement('button');
+        dBtn.type = 'button';
+        dBtn.className = 'btn-xs btn-xs--danger';
+        dBtn.textContent = 'Delete';
+        dBtn.addEventListener('click', async () => {
+          if (!confirm(`Remove ${fullName(p)} (${p.id}) from the genealogy tree?`)) return;
+          const nextP = people.filter((x) => x.id !== p.id).map((x) => ({
+            ...x,
+            father: x.father === p.id ? null : x.father,
+            mother: x.mother === p.id ? null : x.mother,
+            linkedTo: x.linkedTo === p.id ? null : x.linkedTo,
+          }));
+          const nextM = marriages.filter((m) => m.husband !== p.id && m.wife !== p.id);
+          await saveFamilyTreeToServer(nextP, nextM, `Removed ${fullName(p)} from family tree.`);
+        });
+        actCell.appendChild(dBtn);
+      }
+
+      tr.append(
+        td(p.id, 'mono'),
+        td(fullName(p)),
+        td(p.sex || '—'),
+        td(parentsParts.join(' · ') || '—'),
+        td(p.order !== null && p.order !== undefined ? String(p.order) : '—'),
+        statusCell,
+        actCell,
+      );
+      peopleTbody.appendChild(tr);
+    }
+
+    marriagesTbody.replaceChildren();
+    for (const m of marriages) {
+      const tr = document.createElement('tr');
+      const td = (text: string, cls = '') => {
+        const c = document.createElement('td');
+        if (cls) c.className = cls;
+        c.textContent = text;
+        return c;
+      };
+      const actCell = document.createElement('td');
+      actCell.className = 'table-actions';
+      const eBtn = document.createElement('button');
+      eBtn.type = 'button';
+      eBtn.className = 'btn-xs';
+      eBtn.textContent = 'Edit';
+      eBtn.addEventListener('click', () => openMarriageEditor(m));
+      const dBtn = document.createElement('button');
+      dBtn.type = 'button';
+      dBtn.className = 'btn-xs btn-xs--danger';
+      dBtn.textContent = 'Delete';
+      dBtn.addEventListener('click', async () => {
+        if (!confirm(`Delete marriage ${m.id}?`)) return;
+        const nextM = marriages.filter((x) => x.id !== m.id);
+        await saveFamilyTreeToServer(people, nextM, `Removed marriage ${m.id}.`);
+      });
+      actCell.append(eBtn, dBtn);
+
+      tr.append(
+        td(m.id, 'mono'),
+        td(`${m.husband} · ${byId.get(m.husband)?.name || 'Unknown'}`),
+        td(`${m.wife} · ${byId.get(m.wife)?.name || 'Unknown'}`),
+        td(m.wifeNo ? String(m.wifeNo) : '—'),
+        td([m.year, m.note].filter(Boolean).join(' — ') || '—'),
+        actCell,
+      );
+      marriagesTbody.appendChild(tr);
+    }
+  }
+
+  // ---------- Polished Shared Edit Modal ----------
   const editDialog = document.querySelector<HTMLDialogElement>('[data-edit-dialog]')!;
+  const editEyebrow = document.querySelector<HTMLElement>('[data-edit-eyebrow]')!;
   const editTitle = document.querySelector<HTMLElement>('[data-edit-title]')!;
   const editFields = document.querySelector<HTMLElement>('[data-edit-fields]')!;
   const editForm = document.querySelector<HTMLFormElement>('[data-edit-form]')!;
   const editStatus = document.querySelector<HTMLElement>('[data-edit-status]')!;
+  const editSaveBtn = document.querySelector<HTMLButtonElement>('[data-edit-save]')!;
   let activeEditSubmit: ((fd: FormData) => Promise<void>) | null = null;
 
-  document.querySelector('[data-edit-close]')?.addEventListener('click', () => editDialog.close());
+  const closeEdit = () => editDialog.close();
+  document.querySelector('[data-edit-close]')?.addEventListener('click', closeEdit);
+  document.querySelector('[data-edit-cancel]')?.addEventListener('click', closeEdit);
 
-  function addField(labelText: string, name: string, value: string, type: 'text' | 'number' | 'textarea' | 'select' = 'text', options?: string[]) {
+  function addField(
+    labelText: string,
+    name: string,
+    value: string,
+    opts: {
+      type?: 'text' | 'number' | 'textarea' | 'select';
+      options?: { value: string; label: string }[];
+      hint?: string;
+      full?: boolean;
+      required?: boolean;
+      placeholder?: string;
+    } = {},
+  ) {
     const wrap = document.createElement('div');
-    wrap.className = 'field';
+    wrap.className = opts.full ? 'field field--full' : 'field';
     const lbl = document.createElement('label');
     lbl.textContent = labelText;
     let ctrl: HTMLElement;
-    if (type === 'textarea') {
+    const kind = opts.type || 'text';
+    if (kind === 'textarea') {
       const ta = document.createElement('textarea');
       ta.name = name;
       ta.rows = 6;
       ta.value = value;
+      if (opts.required) ta.required = true;
+      if (opts.placeholder) ta.placeholder = opts.placeholder;
       ctrl = ta;
-    } else if (type === 'select' && options) {
+    } else if (kind === 'select' && opts.options) {
       const sel = document.createElement('select');
       sel.name = name;
-      for (const o of options) {
+      for (const o of opts.options) {
         const opt = document.createElement('option');
-        opt.value = o;
-        opt.textContent = o;
-        if (o === value) opt.selected = true;
+        opt.value = o.value;
+        opt.textContent = o.label;
+        if (o.value === value) opt.selected = true;
         sel.appendChild(opt);
       }
       ctrl = sel;
     } else {
       const inp = document.createElement('input');
-      inp.type = type;
+      inp.type = kind;
       inp.name = name;
       inp.value = value;
+      if (opts.required) inp.required = true;
+      if (opts.placeholder) inp.placeholder = opts.placeholder;
       ctrl = inp;
     }
     wrap.append(lbl, ctrl);
+    if (opts.hint) {
+      const h = document.createElement('p');
+      h.className = 'hint';
+      h.textContent = opts.hint;
+      wrap.appendChild(h);
+    }
     editFields.appendChild(wrap);
   }
 
-  function addCheckbox(labelText: string, name: string, checked: boolean) {
-    const lbl = document.createElement('label');
-    lbl.className = 'check-row';
-    const cb = document.createElement('input');
-    cb.type = 'checkbox';
-    cb.name = name;
-    cb.value = 'yes';
-    cb.checked = checked;
-    lbl.append(cb, document.createTextNode(` ${labelText}`));
-    editFields.appendChild(lbl);
+  function addCheckGroup(items: { label: string; name: string; checked: boolean }[]) {
+    const box = document.createElement('div');
+    box.className = 'field field--full edit-checks';
+    for (const it of items) {
+      const lbl = document.createElement('label');
+      lbl.className = 'check-pill';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.name = it.name;
+      cb.value = 'yes';
+      cb.checked = it.checked;
+      lbl.append(cb, document.createTextNode(` ${it.label}`));
+      box.appendChild(lbl);
+    }
+    editFields.appendChild(box);
   }
 
   function openTributeEditor(t: Record<string, any>) {
-    editTitle.textContent = `Edit Tribute — ${t.name}`;
+    editEyebrow.textContent = 'Edit Tribute';
+    editTitle.textContent = t.name || 'Tribute';
     editFields.replaceChildren();
     editStatus.textContent = '';
-    addField('Name', 'name', t.name || '');
-    addField('Relationship', 'relation', t.relation || '');
-    addField('Location', 'location', t.location || '');
-    addField('Tribute text', 'body', t.body || '', 'textarea');
-    addField('Pull quote', 'pull_quote', t.pull_quote || '');
-    addField('Family map Person ID', 'person_id', t.person_id || '');
+
+    addField('Author name *', 'name', t.name || '', { required: true });
+    addField('Relationship to Mama *', 'relation', t.relation || '', { required: true });
+    addField('Location (town / city)', 'location', t.location || '');
+    addField('Family map Person ID', 'person_id', t.person_id || '', { placeholder: 'e.g. P025', hint: 'Links this card to the person on the family map.' });
+    addField('Tribute text *', 'body', t.body || '', { type: 'textarea', full: true, required: true });
+    addField('Pull quote (homepage spotlight)', 'pull_quote', t.pull_quote || '', { full: true, placeholder: 'Optional short highlight sentence' });
     addField('Photo caption', 'image_caption', t.image_caption || '');
     addField('Photo alt text', 'image_alt', t.image_alt || '');
-    addField('Display order', 'display_order', String(t.display_order ?? 100), 'number');
-    addField('Status', 'status', t.status || 'approved', 'select', ['approved', 'pending', 'rejected']);
-    addCheckbox('Feature in homepage spotlight', 'featured', Boolean(t.featured));
-    addCheckbox('Display photo as round author headshot', 'avatar_mode', Boolean(t.avatar_mode));
+    addField('Display order', 'display_order', String(t.display_order ?? 100), { type: 'number', hint: 'Lower numbers appear first.' });
+    addField('Status', 'status', t.status || 'approved', {
+      type: 'select',
+      options: [
+        { value: 'approved', label: 'Approved (visible to visitors)' },
+        { value: 'pending', label: 'Pending (hidden, awaiting review)' },
+        { value: 'rejected', label: 'Rejected / Hidden' },
+      ],
+    });
+    addCheckGroup([
+      { label: 'Feature in homepage spotlight', name: 'featured', checked: Boolean(t.featured) },
+      { label: 'Show photo as round author headshot', name: 'avatar_mode', checked: Boolean(t.avatar_mode) },
+    ]);
 
     activeEditSubmit = async (fd) => {
       await apiJson({
@@ -1118,26 +1573,40 @@ import { person } from '../data/site';
         featured: fd.get('featured') === 'yes',
         avatar_mode: fd.get('avatar_mode') === 'yes',
       });
+      showToast('Tribute saved — live for visitors.');
     };
     editDialog.showModal();
   }
 
   function openMediaEditor(m: Record<string, any>) {
-    editTitle.textContent = `Edit ${m.kind === 'video' ? 'Video' : 'Photograph'}`;
+    const isVideo = m.kind === 'video';
+    editEyebrow.textContent = isVideo ? 'Edit Video' : 'Edit Photograph';
+    editTitle.textContent = m.title || (isVideo ? 'Video' : 'Photograph');
     editFields.replaceChildren();
     editStatus.textContent = '';
-    addField('Title', 'title', m.title || '');
-    addField(m.kind === 'video' ? 'Description' : 'Caption', 'caption', m.caption || '');
-    if (m.kind === 'photo') addField('Alt description', 'alt', m.alt || '');
-    if (m.kind === 'video') addField('YouTube URL or ID', 'youtube_url', m.youtube_id || '');
-    addField('Year / Era', 'when_recorded', m.when_recorded || '');
-    addField('Display order', 'display_order', String(m.display_order ?? 100), 'number');
-    addField('Status', 'status', m.status || 'approved', 'select', ['approved', 'pending', 'rejected']);
-    addCheckbox(
-      m.kind === 'video' ? 'Feature on homepage' : 'Pin to homepage Bento grid',
-      'show_on_home',
-      Boolean(m.show_on_home),
-    );
+
+    addField('Title *', 'title', m.title || '', { full: true, required: true });
+    addField(isVideo ? 'Short description' : 'Visible caption', 'caption', m.caption || '', { full: true });
+    if (!isVideo) addField('Alt description (accessibility)', 'alt', m.alt || '', { full: true });
+    if (isVideo) addField('YouTube URL or Video ID *', 'youtube_url', m.youtube_id || '', { full: true, required: true, hint: 'Accepts full YouTube, Shorts, youtu.be URLs, or 11-character video ID.' });
+    addField('Year / Era', 'when_recorded', m.when_recorded || '', { placeholder: 'e.g. 2024' });
+    addField('Display order', 'display_order', String(m.display_order ?? 100), { type: 'number', hint: 'Lower numbers appear first.' });
+    addField('Status', 'status', m.status || 'approved', {
+      type: 'select',
+      full: true,
+      options: [
+        { value: 'approved', label: 'Approved (visible to visitors)' },
+        { value: 'pending', label: 'Pending (hidden)' },
+        { value: 'rejected', label: 'Hidden / Rejected' },
+      ],
+    });
+    addCheckGroup([
+      {
+        label: isVideo ? 'Feature on homepage' : 'Pin to homepage Bento grid',
+        name: 'show_on_home',
+        checked: Boolean(m.show_on_home),
+      },
+    ]);
 
     activeEditSubmit = async (fd) => {
       await apiJson({
@@ -1145,13 +1614,186 @@ import { person } from '../data/site';
         id: m.id,
         title: String(fd.get('title') || ''),
         caption: String(fd.get('caption') || ''),
-        ...(m.kind === 'photo' ? { alt: String(fd.get('alt') || '') } : {}),
-        ...(m.kind === 'video' ? { youtube_url: String(fd.get('youtube_url') || '') } : {}),
+        ...(!isVideo ? { alt: String(fd.get('alt') || '') } : {}),
+        ...(isVideo ? { youtube_url: String(fd.get('youtube_url') || '') } : {}),
         when_recorded: String(fd.get('when_recorded') || ''),
         display_order: Number(fd.get('display_order')) || 100,
         status: String(fd.get('status') || 'approved'),
         show_on_home: fd.get('show_on_home') === 'yes',
       });
+      showToast(isVideo ? 'Video saved — live for visitors.' : 'Photograph saved — live for visitors.');
+    };
+    editDialog.showModal();
+  }
+
+  function personOptions(excludeId?: string) {
+    return [
+      { value: '', label: '— None —' },
+      ...state.familyTree.people
+        .filter((x) => x.id !== excludeId)
+        .map((x) => ({ value: x.id, label: `${x.id} — ${fullName(x)}` })),
+    ];
+  }
+
+  function openPersonEditor(p: Person | null) {
+    const isNew = !p;
+    const id = p ? p.id : nextPersonId();
+    editEyebrow.textContent = isNew ? 'Add Family Member' : `Edit Family Member (${id})`;
+    editTitle.textContent = isNew ? `New Person · ${id}` : fullName(p);
+    editFields.replaceChildren();
+    editStatus.textContent = '';
+
+    const opts = personOptions(id);
+    addField('Title (optional)', 'title', p?.title || '', { placeholder: 'e.g. Mazi, Mrs., Pastor, Elder' });
+    addField('Full name *', 'name', p?.name || '', { required: !p?.pending, placeholder: 'e.g. Fidelis Okoro Nwosu' });
+    addField('Sex', 'sex', p?.sex || '', {
+      type: 'select',
+      options: [
+        { value: '', label: '— Unspecified —' },
+        { value: 'Male', label: 'Male' },
+        { value: 'Female', label: 'Female' },
+      ],
+    });
+    addField('Sibling birth order', 'order', p?.order !== null && p?.order !== undefined ? String(p.order) : '', {
+      type: 'number',
+      placeholder: 'e.g. 1, 2, 3',
+      hint: 'Controls left-to-right order among siblings.',
+    });
+    addField('Father', 'father', p?.father || '', { type: 'select', options: opts });
+    addField('Mother', 'mother', p?.mother || '', { type: 'select', options: opts });
+    addField('Child relationship tag (optional)', 'childOf', p?.childOf || '', {
+      type: 'select',
+      options: [
+        { value: '', label: 'Biological (default)' },
+        { value: 'Adopted', label: 'Adopted' },
+        { value: 'Stepchild', label: 'Stepchild' },
+      ],
+    });
+    addField('Living or Late', 'lateState', p?.late === true ? 'late' : p?.late === false ? 'living' : 'unknown', {
+      type: 'select',
+      options: [
+        { value: 'living', label: 'Living' },
+        { value: 'late', label: 'Late (departed)' },
+        { value: 'unknown', label: 'Unspecified' },
+      ],
+    });
+    addField('Extended link — Linked To (optional)', 'linkedTo', p?.linkedTo || '', {
+      type: 'select',
+      options: opts,
+      hint: 'Use when father/mother is not on the tree (e.g. uncle, aunt, cousin).',
+    });
+    addField('Extended link — Relation Type', 'link', p?.link || '', {
+      type: 'select',
+      options: [
+        { value: '', label: '— None —' },
+        { value: 'Uncle / Aunt', label: 'Uncle / Aunt' },
+        { value: 'Brother / Sister', label: 'Brother / Sister' },
+        { value: 'Half-brother / Half-sister', label: 'Half-brother / Half-sister' },
+        { value: 'Nephew / Niece', label: 'Nephew / Niece' },
+        { value: 'Grandparent', label: 'Grandparent' },
+        { value: 'Grandchild', label: 'Grandchild' },
+        { value: 'Guardian', label: 'Guardian' },
+        { value: 'Close family friend', label: 'Close family friend' },
+      ],
+    });
+    addField('Also known as (separate with commas)', 'otherNames', (p?.otherNames || []).join(', '), { full: true });
+    addField('Born (year or YYYY-MM-DD)', 'born', p?.born || p?.bornYear || '', { placeholder: 'e.g. 1948 or 1948-07-04' });
+    addField('Died (year or YYYY-MM-DD)', 'died', p?.died || p?.diedYear || '', { placeholder: 'e.g. 2026-03-12' });
+    addField('Hometown / Compound', 'hometown', p?.hometown || '', { placeholder: 'e.g. Ugwuakuma, Arochukwu' });
+    addField('Work / Role', 'work', p?.work || '', { placeholder: 'e.g. Farmer, Pastor, Elder' });
+    addField('Short biography note', 'note', p?.note || '', { type: 'textarea', full: true, placeholder: 'Optional short note shown in their card on the family map.' });
+    addCheckGroup([
+      { label: 'Pending (name still being gathered)', name: 'pending', checked: Boolean(p?.pending) },
+      { label: 'Name only (hide extra details)', name: 'nameOnly', checked: Boolean(p?.nameOnly) },
+      { label: 'Private (show as "Family member")', name: 'private', checked: Boolean(p?.private) },
+    ]);
+
+    activeEditSubmit = async (fd) => {
+      const born = String(fd.get('born') || '').trim() || null;
+      const died = String(fd.get('died') || '').trim() || null;
+      const lateStr = String(fd.get('lateState') || 'unknown');
+      const ordRaw = String(fd.get('order') || '').trim();
+      const updated: Person = {
+        id,
+        name: String(fd.get('name') || '').trim() || null,
+        title: String(fd.get('title') || '').trim() || null,
+        pending: fd.get('pending') === 'yes',
+        nameOnly: fd.get('nameOnly') === 'yes',
+        private: fd.get('private') === 'yes',
+        sex: String(fd.get('sex') || '') || null,
+        father: String(fd.get('father') || '') || null,
+        mother: String(fd.get('mother') || '') || null,
+        childOf: String(fd.get('childOf') || '') || null,
+        linkedTo: String(fd.get('linkedTo') || '') || null,
+        link: String(fd.get('link') || '') || null,
+        order: ordRaw ? Number(ordRaw) : null,
+        late: lateStr === 'late' ? true : lateStr === 'living' ? false : null,
+        otherNames: String(fd.get('otherNames') || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        born,
+        bornYear: born && /^\d{4}/.test(born) ? born.slice(0, 4) : null,
+        died,
+        diedYear: died && /^\d{4}/.test(died) ? died.slice(0, 4) : null,
+        bornWhere: p?.bornWhere || null,
+        hometown: String(fd.get('hometown') || '').trim() || null,
+        work: String(fd.get('work') || '').trim() || null,
+        note: String(fd.get('note') || '').trim() || null,
+        photo: p?.photo || null,
+      };
+      const nextPeople = isNew
+        ? [...state.familyTree.people, updated]
+        : state.familyTree.people.map((x) => (x.id === id ? updated : x));
+      await saveFamilyTreeToServer(
+        nextPeople,
+        state.familyTree.marriages,
+        isNew ? `Added ${fullName(updated)} (${id}) to family tree.` : `Updated ${fullName(updated)} (${id}) — live on family map.`,
+      );
+    };
+    editDialog.showModal();
+  }
+
+  function openMarriageEditor(m: Marriage | null) {
+    const isNew = !m;
+    const id = m ? m.id : nextMarriageId();
+    editEyebrow.textContent = isNew ? 'Add Marriage' : `Edit Marriage (${id})`;
+    editTitle.textContent = isNew ? `New Marriage · ${id}` : `Marriage ${id}`;
+    editFields.replaceChildren();
+    editStatus.textContent = '';
+
+    const opts = personOptions();
+    addField('Husband *', 'husband', m?.husband || '', { type: 'select', options: opts, required: true });
+    addField('Wife *', 'wife', m?.wife || '', { type: 'select', options: opts, required: true });
+    addField('Wife number (if polygamous)', 'wifeNo', m?.wifeNo ? String(m.wifeNo) : '', { type: 'number', placeholder: 'e.g. 1 or 2' });
+    addField('Year (optional)', 'year', m?.year || '', { placeholder: 'e.g. 1967' });
+    addField('Note (optional)', 'note', m?.note || '', { full: true });
+
+    activeEditSubmit = async (fd) => {
+      const husband = String(fd.get('husband') || '');
+      const wife = String(fd.get('wife') || '');
+      if (!husband || !wife || husband === wife) {
+        throw new Error('Select two different people for Husband and Wife.');
+      }
+      const wRaw = String(fd.get('wifeNo') || '').trim();
+      const updated: Marriage = {
+        id,
+        husband,
+        wife,
+        wifeNo: wRaw ? Number(wRaw) : null,
+        type: m?.type || null,
+        year: String(fd.get('year') || '').trim() || null,
+        ended: m?.ended || null,
+        note: String(fd.get('note') || '').trim() || null,
+      };
+      const nextMarriages = isNew
+        ? [...state.familyTree.marriages, updated]
+        : state.familyTree.marriages.map((x) => (x.id === id ? updated : x));
+      await saveFamilyTreeToServer(
+        state.familyTree.people,
+        nextMarriages,
+        isNew ? `Added marriage ${id} to family tree.` : `Updated marriage ${id} — live on family map.`,
+      );
     };
     editDialog.showModal();
   }
@@ -1159,13 +1801,16 @@ import { person } from '../data/site';
   editForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!activeEditSubmit) return;
-    editStatus.textContent = 'Saving…';
+    editSaveBtn.disabled = true;
+    editStatus.textContent = 'Saving to database…';
     try {
       await activeEditSubmit(new FormData(editForm));
       editDialog.close();
       await loadDashboard();
     } catch (err) {
       editStatus.textContent = err instanceof Error ? err.message : 'Save failed.';
+    } finally {
+      editSaveBtn.disabled = false;
     }
   });
 
@@ -1206,6 +1851,7 @@ import { person } from '../data/site';
           when: m.when_recorded || '',
         }));
 
+      const liveSvg = buildFamilyTreeSvg(state.familyTree.people, state.familyTree.marriages);
       const res = await downloadArchiveZip({
         includePhotos: (document.querySelector<HTMLInputElement>('[data-zip-photos]')!).checked,
         includeTributes: (document.querySelector<HTMLInputElement>('[data-zip-tributes]')!).checked,
@@ -1214,11 +1860,14 @@ import { person } from '../data/site';
         photos,
         tributes,
         videos,
+        familyTreeSvg: liveSvg,
+        familyTreeJson: { people: state.familyTree.people, marriages: state.familyTree.marriages },
         onProgress: (msg) => { st.textContent = msg; },
       });
       st.textContent = res.failed
         ? `Downloaded ${res.filename} (${res.files} files; ${res.failed} skipped).`
         : `Downloaded ${res.filename} (${res.files} files).`;
+      showToast(`Downloaded ${res.filename}`);
     } catch (err) {
       st.textContent = err instanceof Error ? err.message : 'Archive build failed.';
     } finally {
@@ -1237,6 +1886,7 @@ import { person } from '../data/site';
         videos: (document.querySelector<HTMLInputElement>('[data-primary-videos]')!).checked,
       });
       st.textContent = 'Cutover switches saved.';
+      showToast('Cutover switches saved.');
       await loadDashboard();
     } catch (err) {
       st.textContent = err instanceof Error ? err.message : 'Save failed.';
@@ -1263,6 +1913,10 @@ import { person } from '../data/site';
   .panel__summary { font-family: var(--font-head); font-size: var(--step-1); font-weight: 600; color: var(--navy); cursor: pointer; }
   .sub-collapse { border-top: 1px solid var(--line); padding-top: var(--space-s); margin-top: var(--space-xs); }
   .sub-collapse summary { font-weight: 600; color: var(--navy); cursor: pointer; }
+
+  .guide-box { background: linear-gradient(180deg, #faf5ea 0%, #fffdf9 100%); border-color: rgb(162 106 64 / 35%); }
+  .guide-list { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.4rem; font-size: var(--step--1); color: var(--ink-soft); }
+  .guide-list strong { color: var(--navy-deep); }
 
   .auth-form { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
   .auth-form input { flex: 1 1 16rem; }
@@ -1306,6 +1960,8 @@ import { person } from '../data/site';
 
   .split-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-s); }
   .filter-row { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .family-controls { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
+  .family-controls input[type="search"] { width: min(17rem, 100%); }
   .pill-btn {
     padding: 0.25rem 0.75rem;
     border-radius: 999px;
@@ -1318,26 +1974,31 @@ import { person } from '../data/site';
 
   .cms-form { display: grid; gap: var(--space-s); margin-top: var(--space-xs); }
   .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-s); }
-  .field { display: grid; gap: 0.3rem; }
+  .field { display: grid; gap: 0.3rem; align-content: start; }
   .field--bottom { align-content: end; }
   .field label { font-size: var(--step--1); font-weight: 600; color: var(--navy); }
   .inline-field { display: flex; gap: 0.4rem; }
   .inline-field input { flex: 1 1 auto; }
 
-  input[type="text"], input[type="url"], input[type="password"], input[type="number"], textarea, select {
+  input[type="text"], input[type="url"], input[type="password"], input[type="number"], input[type="search"], textarea, select {
     width: 100%;
     padding: 0.55rem 0.75rem;
-    border: 1px solid var(--line);
+    border: 1px solid rgb(23 44 87 / 22%);
     border-radius: calc(var(--radius) - 2px);
     background: #fff;
     font: inherit;
     color: var(--ink);
   }
+  input:focus, textarea:focus, select:focus {
+    outline: 2px solid var(--navy);
+    outline-offset: 1px;
+    border-color: var(--navy);
+  }
   .checks { display: flex; flex-wrap: wrap; gap: var(--space-s); align-items: center; }
   .check-row { display: inline-flex; align-items: center; gap: 0.45rem; font-size: var(--step--1); cursor: pointer; }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-s); }
-  .status, .hint { font-size: var(--step--1); color: var(--ink-soft); margin: 0; }
-  .btn-sm { padding: 0.45rem 0.85rem; font-size: var(--step--1); }
+  .status, .hint { font-size: 0.85rem; color: var(--ink-soft); margin: 0; }
+  .btn-sm { padding: 0.45rem 0.9rem; font-size: var(--step--1); min-height: 40px; }
 
   .oembed-preview { display: flex; gap: var(--space-s); align-items: center; padding: var(--space-xs); background: var(--paper); border-radius: var(--radius); }
   .oembed-preview img { width: 140px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; }
@@ -1409,6 +2070,27 @@ import { person } from '../data/site';
   }
   :global(.photo-card__body) { padding: var(--space-xs); display: grid; gap: 0.35rem; margin-top: auto; }
 
+  /* Family tree tables */
+  .table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+  .cms-table { width: 100%; border-collapse: collapse; font-size: var(--step--1); text-align: left; }
+  .cms-table th {
+    padding: 0.65rem 0.75rem;
+    background: var(--paper);
+    color: var(--navy-deep);
+    font-weight: 600;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .cms-table :global(td) {
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid rgb(23 44 87 / 8%);
+    vertical-align: middle;
+  }
+  .cms-table :global(tr:last-child td) { border-bottom: 0; }
+  .cms-table :global(tr:hover td) { background: #fbf8f1; }
+  .cms-table :global(.mono) { font-family: ui-monospace, monospace; font-size: 0.82rem; color: var(--brown); white-space: nowrap; }
+  .cms-table :global(.table-actions) { display: flex; gap: 0.35rem; white-space: nowrap; }
+
   :global(.btn-xs) {
     display: inline-flex;
     align-items: center;
@@ -1422,22 +2104,128 @@ import { person } from '../data/site';
     text-decoration: none;
     cursor: pointer;
   }
-  :global(.btn-xs:hover) { background: var(--paper-deep); }
+  :global(.btn-xs:hover:not(:disabled)) { background: var(--paper-deep); }
+  :global(.btn-xs:disabled) { opacity: 0.4; cursor: not-allowed; }
   :global(.btn-xs--ok) { background: #e3f3e6; border-color: #96c79f; color: #1b5727; }
   :global(.btn-xs--danger) { border-color: #dfb2b7; color: var(--wine); }
-  :global(.btn-xs--danger:hover) { background: #fae2e5; }
+  :global(.btn-xs--danger:hover:not(:disabled)) { background: #fae2e5; }
 
+  /* Polished, centered, scrollable memorial-themed Edit Modal */
   .edit-dialog {
-    width: min(94vw, 38rem);
-    max-height: 90dvh;
+    position: fixed;
+    inset: 0;
     margin: auto;
-    padding: var(--space-m);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    width: min(94vw, 46rem);
+    max-width: 46rem;
+    max-height: 88dvh;
+    padding: 0;
+    border: 1px solid rgb(201 167 95 / 55%);
+    border-radius: 0.9rem;
     background: #fffdf9;
-    box-shadow: 0 24px 64px rgb(15 23 45 / 40%);
+    color: var(--ink);
+    box-shadow: 0 28px 80px rgb(10 18 38 / 50%);
+    overflow: hidden;
   }
-  .edit-dialog::backdrop { background: rgb(15 23 45 / 60%); }
-  .edit-dialog__head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-s); margin-bottom: var(--space-s); }
-  .close-btn { border: 0; background: transparent; font-size: 1.75rem; line-height: 1; cursor: pointer; color: var(--ink-soft); }
+  .edit-dialog[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .edit-dialog::backdrop { background: rgb(12 20 40 / 68%); backdrop-filter: blur(2px); }
+  .edit-dialog__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-s);
+    padding: 1rem 1.35rem;
+    background: var(--navy-deep);
+    color: #fff;
+    border-bottom: 2px solid var(--gold-soft);
+  }
+  .edit-dialog__eyebrow {
+    margin: 0 0 0.15rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gold-soft);
+  }
+  .edit-dialog__head h2 { margin: 0; font-size: var(--step-1); color: #fff; }
+  .close-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid rgb(255 255 255 / 28%);
+    border-radius: 50%;
+    background: rgb(255 255 255 / 8%);
+    color: #fff;
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .close-btn:hover { background: rgb(255 255 255 / 20%); }
+
+  .edit-dialog__form {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+  }
+  .edit-dialog__body {
+    padding: 1.25rem 1.35rem;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem 1rem;
+    align-content: start;
+  }
+  @media (max-width: 38rem) {
+    .edit-dialog__body { grid-template-columns: 1fr; }
+  }
+  .edit-dialog__body :global(.field) { display: grid; gap: 0.3rem; align-content: start; }
+  .edit-dialog__body :global(.field--full) { grid-column: 1 / -1; }
+  .edit-dialog__body :global(.field label) { font-size: 0.85rem; font-weight: 600; color: var(--navy); }
+  .edit-dialog__body :global(.edit-checks) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    padding-top: 0.25rem;
+  }
+  .edit-dialog__body :global(.check-pill) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+    font-size: 0.86rem;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .edit-dialog__foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-s);
+    padding: 0.85rem 1.35rem;
+    background: var(--paper);
+    border-top: 1px solid var(--line);
+  }
+  .edit-dialog__btns { display: flex; gap: 0.5rem; margin-left: auto; }
+
+  .toast {
+    position: fixed;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    z-index: 90;
+    max-width: min(92vw, 24rem);
+    padding: 0.75rem 1.1rem;
+    border-radius: var(--radius);
+    background: var(--navy-deep);
+    color: #fff;
+    border-left: 4px solid var(--gold-soft);
+    box-shadow: 0 12px 32px rgb(10 18 38 / 35%);
+    font-size: var(--step--1);
+  }
+  .toast--err { background: var(--wine); border-left-color: #fff; }
 </style>

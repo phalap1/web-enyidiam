@@ -10,8 +10,8 @@ import {
   displayName, fullName, initials, years, linkWord, NODE_W, ROOT, type Person,
 } from '../lib/family';
 
-interface Props { home?: string }
-const { home = 'family-preview' } = Astro.props;
+interface Props { home?: string; returnLabel?: string }
+const { home = 'family-preview', returnLabel = 'Back to her story' } = Astro.props;
 
 // tributes written by someone on the map show inside their card
 const tributes = await Promise.all(
@@ -56,11 +56,11 @@ const relList = (p: Person) => {
 };
 const tributeFor = (id: string) => tributes.filter((t) => t.personId === id);
 ---
-<dialog id="family" class="fm" aria-labelledby="fm-title" data-home={home}>
+<dialog id="family" class="fm" aria-labelledby="fm-title" data-home={home} data-return-label={returnLabel}>
   <header class="fm-bar">
     <a class="fm-back" href={`#${home}`} data-family-exit>
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M10 6 4 12l6 6M4 12h11a5 5 0 0 1 0 10h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span>Back to the story</span>
+      <span data-family-exit-label>{returnLabel}</span>
     </a>
     <h2 id="fm-title" class="fm-title">Mama&rsquo;s family map</h2>
     <button class="fm-filter-toggle" type="button" aria-expanded="false" aria-controls="fm-filters" hidden>
@@ -232,7 +232,7 @@ const tributeFor = (id: string) => tributes.filter((t) => t.personId === id);
   </aside>
 </dialog>
 
-<style>
+<style is:global>
   /* closed: hidden; opened by showModal() or, without JS, by #family / #family-P001 */
   .fm { display: none; }
   .fm[open], .fm:not(.is-js):target, .fm:not(.is-js):has(:target) {
@@ -387,7 +387,7 @@ const tributeFor = (id: string) => tributes.filter((t) => t.personId === id);
     font: 600 1rem var(--font-head);
     color: var(--brown);
   }
-  .fm-pin :global(picture), .fm-pin :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  .fm-pin picture, .fm-pin img { width: 100%; height: 100%; object-fit: cover; }
   .fm-label {
     display: grid;
     padding: 0.35rem 0.6rem 0.4rem;
@@ -530,7 +530,7 @@ const tributeFor = (id: string) => tributes.filter((t) => t.personId === id);
     font: 600 1.4rem var(--font-head);
     color: var(--brown);
   }
-  .fm-card__pin :global(picture), .fm-card__pin :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  .fm-card__pin picture, .fm-card__pin img { width: 100%; height: 100%; object-fit: cover; }
   .fm-card__name { font-size: var(--step-2); line-height: 1.1; }
   .fm-card__years { color: var(--brown); }
   .fm-card__soon { font-style: italic; color: var(--ink-soft); font-size: var(--step--1); }
@@ -548,10 +548,28 @@ const tributeFor = (id: string) => tributes.filter((t) => t.personId === id);
   .fm-card__tribute figcaption { font-size: var(--step--1); color: var(--ink-soft); margin-top: 0.3rem; }
   .fm-card__tribute summary { cursor: pointer; color: var(--brown); min-height: 44px; display: flex; align-items: center; }
 
-  :global(html.fm-open) { overflow: hidden; }
+  html.fm-open { overflow: hidden; }
 </style>
 
 <script>
+  import {
+    computeLayout,
+    computeBranches,
+    childrenOfList,
+    spousesOfList,
+    parentsOfList,
+    linkedFromList,
+    displayName,
+    fullName,
+    initials,
+    years,
+    linkWord,
+    NODE_W,
+    ROOT,
+    type Person,
+    type Marriage,
+  } from '../lib/family-core';
+
   const dlg = document.getElementById('family') as HTMLDialogElement;
   const viewport = dlg.querySelector<HTMLElement>('.fm-viewport')!;
   const sizer = dlg.querySelector<HTMLElement>('.fm-sizer')!;
@@ -559,12 +577,68 @@ const tributeFor = (id: string) => tributes.filter((t) => t.personId === id);
   const panel = dlg.querySelector<HTMLElement>('.fm-panel')!;
   const filters = dlg.querySelector<HTMLElement>('.fm-filters')!;
   const toggle = dlg.querySelector<HTMLButtonElement>('.fm-filter-toggle')!;
-  const nodes = [...dlg.querySelectorAll<HTMLAnchorElement>('.fm-node')];
-  const lines = [...dlg.querySelectorAll<SVGElement>('[data-ids]')];
-  const W = canvas.offsetWidth || parseFloat(canvas.style.width);
-  const H = canvas.offsetHeight || parseFloat(canvas.style.height);
+  const exitLink = dlg.querySelector<HTMLAnchorElement>('[data-family-exit]')!;
+  const exitLabelEl = dlg.querySelector<HTMLElement>('[data-family-exit-label]')!;
+  let nodes = [...dlg.querySelectorAll<HTMLAnchorElement>('.fm-node')];
+  let lines = [...dlg.querySelectorAll<SVGElement>('[data-ids]')];
+  let W = canvas.offsetWidth || parseFloat(canvas.style.width);
+  let H = canvas.offsetHeight || parseFloat(canvas.style.height);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const HASH = /^#family(?:-(P\d+))?$/;
+
+  // Capture Mama's SSR root face image so live CMS updates always keep her face pinned on P001
+  const rootPhotoImg = dlg.querySelector<HTMLImageElement>('#family-P001 .fm-pin img');
+  const rootPhotoSrc = rootPhotoImg?.currentSrc || rootPhotoImg?.getAttribute('src') || '';
+
+  // Contextual return routing: when arriving from /tributes/ (or another page), return there
+  const FROM_MAP: Record<string, { label: string; href: string }> = {
+    tributes: { label: 'Back to tributes', href: '/tributes/' },
+    funeral: { label: 'Back to funeral arrangements', href: '/funeral/' },
+    home: { label: 'Back to home', href: '/' },
+    gallery: { label: 'Back to gallery', href: '/gallery/' },
+    videos: { label: 'Back to videos', href: '/videos/' },
+    'her-story': { label: 'Back to her story', href: '/her-story/' },
+  };
+  let externalReturn: { label: string; href: string; useHistory: boolean } | null = null;
+  const defaultReturnLabel = dlg.dataset.returnLabel || 'Back to her story';
+
+  function detectExternalReturn(): { label: string; href: string; useHistory: boolean } | null {
+    const params = new URLSearchParams(location.search);
+    const fromKey = (params.get('from') || '').toLowerCase();
+    const sameOriginRef = (() => {
+      try {
+        if (!document.referrer) return null;
+        const u = new URL(document.referrer);
+        return u.origin === location.origin && u.pathname !== location.pathname ? u : null;
+      } catch {
+        return null;
+      }
+    })();
+
+    if (fromKey && FROM_MAP[fromKey]) {
+      return {
+        label: FROM_MAP[fromKey].label,
+        href: sameOriginRef?.href || FROM_MAP[fromKey].href,
+        useHistory: Boolean(sameOriginRef),
+      };
+    }
+    if (sameOriginRef) {
+      const seg = sameOriginRef.pathname.replace(/^\/|\/$/g, '') || 'home';
+      const hit = FROM_MAP[seg];
+      if (hit) return { label: hit.label, href: sameOriginRef.href, useHistory: true };
+    }
+    return null;
+  }
+
+  function syncExitLabel(useExternal: boolean) {
+    if (useExternal && externalReturn) {
+      exitLabelEl.textContent = externalReturn.label;
+      exitLink.href = externalReturn.href;
+    } else {
+      exitLabelEl.textContent = defaultReturnLabel;
+      exitLink.href = `#${dlg.dataset.home || 'family-preview'}`;
+    }
+  }
 
   // JS is here: CSS :target fallbacks off, controls that need JS on
   dlg.classList.add('is-js');
@@ -751,6 +825,7 @@ const tributeFor = (id: string) => tributes.filter((t) => t.personId === id);
   function open(personId: string | null, trigger: HTMLElement | null, pushed: boolean, animate = true, y: number | null = scrollY) {
     if (dlg.open) { if (personId) showCard(personId); return; }
     saved = { y, trigger, pushed };
+    syncExitLabel(y === null && Boolean(externalReturn));
     const h = hole();
     document.documentElement.classList.add('fm-open');
     dlg.showModal();
@@ -796,11 +871,22 @@ const tributeFor = (id: string) => tributes.filter((t) => t.personId === id);
   }
 
   function exit() {
+    // If the visitor jumped here from another page (e.g. /tributes/), return them directly to that page
+    if (saved && saved.y === null && externalReturn) {
+      const target = externalReturn;
+      externalReturn = null;
+      if (target.useHistory && history.length > 1) {
+        history.back();
+      } else {
+        location.href = target.href;
+      }
+      return;
+    }
     if (saved?.pushed) history.back(); // popstate does the closing
     else { history.replaceState(history.state, '', location.pathname + location.search); close(); }
   }
 
-  dlg.querySelector('[data-family-exit]')!.addEventListener('click', (e) => { e.preventDefault(); exit(); });
+  exitLink.addEventListener('click', (e) => { e.preventDefault(); exit(); });
   dlg.addEventListener('cancel', (e) => {
     e.preventDefault();
     if (cardOpen()) hideCard(); else exit();
@@ -814,6 +900,7 @@ const tributeFor = (id: string) => tributes.filter((t) => t.personId === id);
     const m = a.hash.match(HASH);
     if (!m) return;
     e.preventDefault();
+    externalReturn = null;
     history.pushState({ familyMap: true }, '', a.hash);
     open(m[1] ?? null, a, true);
   });
@@ -825,9 +912,333 @@ const tributeFor = (id: string) => tributes.filter((t) => t.personId === id);
   });
 
   // arriving from another page with #family in the address
-  const m = location.hash.match(HASH);
-  if (m) {
+  const initialHashMatch = location.hash.match(HASH);
+  if (initialHashMatch) {
+    externalReturn = detectExternalReturn();
     preview?.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior });
-    open(m[1] ?? null, preview?.querySelector('[data-family-open]') ?? null, false, false, null);
+    open(initialHashMatch[1] ?? null, preview?.querySelector('[data-family-open]') ?? null, false, false, null);
   }
+
+  // ---------- Live CMS genealogy hydration (/api/family) ----------
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const svgEl = (tag: string, attrs: Record<string, string>) => {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  };
+
+  function rebuildLiveTree(people: Person[], marriages: Marriage[]) {
+    if (!people.length) return;
+    const byId = new Map(people.map((p) => [p.id, p]));
+    const tree = computeLayout(people, marriages);
+    const branchOf = computeBranches(people, marriages);
+    const sorted = [...tree.nodes].sort((a, b) => a.y - b.y || a.x - b.x);
+
+    W = tree.width;
+    H = tree.height;
+    sizer.style.width = `${W * z}px`;
+    sizer.style.height = `${H * z}px`;
+    canvas.style.width = `${W}px`;
+    canvas.style.height = `${H}px`;
+
+    // Rebuild SVG lines, bands & contours
+    const svg = svgEl('svg', {
+      class: 'fm-lines',
+      width: String(W),
+      height: String(H),
+      viewBox: `0 0 ${W} ${H}`,
+      'aria-hidden': 'true',
+    });
+
+    const rand = (n: number) => { const s = Math.sin(n * 12.9898) * 43758.5453; return s - Math.floor(s); };
+    const ox = tree.root ? tree.root.x + NODE_W / 2 : W / 2;
+    const oy = tree.root ? tree.root.y + 30 : H / 2;
+    const gContours = svgEl('g', { class: 'fm-contours' });
+    for (let i = 0; i < 9; i++) {
+      const r = 120 + i * 105;
+      const pts: string[] = [];
+      for (let k = 0; k < 60; k++) {
+        const t = (k / 60) * Math.PI * 2;
+        const wob = 1 + 0.09 * Math.sin(3 * t + rand(i) * 6) + 0.05 * Math.sin(5 * t + rand(i + 9) * 6);
+        pts.push(`${(ox + Math.cos(t) * r * 1.45 * wob).toFixed(1)},${(oy + Math.sin(t) * r * 0.8 * wob).toFixed(1)}`);
+      }
+      gContours.appendChild(svgEl('path', { d: `M${pts.join(' L')} Z` }));
+    }
+    svg.appendChild(gContours);
+
+    const gBands = svgEl('g', { class: 'fm-bands' });
+    for (const b of tree.bands) {
+      gBands.appendChild(svgEl('line', { x1: '0', x2: String(W), y1: String(b.y - 26), y2: String(b.y - 26) }));
+      const txt = svgEl('text', { x: '24', y: String(b.y - 34) });
+      txt.textContent = b.label;
+      gBands.appendChild(txt);
+    }
+    svg.appendChild(gBands);
+
+    for (const p of tree.paths) {
+      svg.appendChild(svgEl('path', { class: `fm-path fm-path--${p.kind}`, d: p.d, 'data-ids': p.ids.join(' ') }));
+    }
+    for (const l of tree.labels) {
+      const txt = svgEl('text', {
+        class: 'fm-linklabel',
+        x: String(l.x),
+        y: String(l.y - 6),
+        'text-anchor': 'middle',
+        'data-ids': l.ids.join(' '),
+      });
+      txt.textContent = l.text;
+      svg.appendChild(txt);
+    }
+
+    // Preserve any existing tribute blocks attached to person IDs before replacing cards
+    const existingTributes = new Map<string, HTMLElement[]>();
+    for (const card of panel.querySelectorAll<HTMLElement>('.fm-card')) {
+      const pid = card.id.replace(/^about-/, '');
+      const figs = [...card.querySelectorAll<HTMLElement>('.fm-card__tribute')];
+      if (figs.length) existingTributes.set(pid, figs);
+    }
+
+    canvas.replaceChildren(svg);
+    panel.replaceChildren();
+
+    const statusOf = (p: Person) => (p.late === true ? 'late' : p.late === false ? 'living' : 'unknown');
+    const searchOf = (p: Person) => [p.name, p.title, ...(p.otherNames ?? [])].filter(Boolean).join(' ').toLowerCase();
+
+    for (const { p, x, y } of sorted) {
+      const a = document.createElement('a');
+      a.href = `#about-${p.id}`;
+      a.id = `family-${p.id}`;
+      a.className = [
+        'fm-node',
+        p.id === ROOT ? 'fm-node--root' : '',
+        p.pending ? 'fm-node--pending' : '',
+        p.late ? 'fm-node--late' : '',
+      ].filter(Boolean).join(' ');
+      a.style.left = `${x}px`;
+      a.style.top = `${y}px`;
+      a.dataset.id = p.id;
+      a.dataset.branch = [...(branchOf.get(p.id) ?? [])].join(' ');
+      a.dataset.status = statusOf(p);
+      a.dataset.search = searchOf(p);
+
+      const pin = document.createElement('span');
+      pin.className = 'fm-pin';
+      pin.setAttribute('aria-hidden', 'true');
+      if (p.id === ROOT && rootPhotoSrc) {
+        const img = document.createElement('img');
+        img.src = rootPhotoSrc;
+        img.alt = '';
+        img.decoding = 'async';
+        pin.appendChild(img);
+      } else {
+        const sp = document.createElement('span');
+        sp.textContent = initials(p) || '?';
+        pin.appendChild(sp);
+      }
+
+      const lbl = document.createElement('span');
+      lbl.className = 'fm-label';
+      const nm = document.createElement('span');
+      nm.className = 'fm-name';
+      nm.textContent = fullName(p);
+      lbl.appendChild(nm);
+      const yr = years(p);
+      if (yr) {
+        const ys = document.createElement('span');
+        ys.className = 'fm-years';
+        ys.textContent = yr;
+        lbl.appendChild(ys);
+      }
+      if (p.childOf) {
+        const ch = document.createElement('span');
+        ch.className = 'fm-years';
+        ch.textContent = p.childOf.toLowerCase();
+        lbl.appendChild(ch);
+      }
+      a.append(pin, lbl);
+      canvas.appendChild(a);
+
+      // Detail card
+      const card = document.createElement('article');
+      card.className = 'fm-card';
+      card.id = `about-${p.id}`;
+      card.setAttribute('aria-labelledby', `about-${p.id}-name`);
+      card.tabIndex = -1;
+
+      const closeA = document.createElement('a');
+      closeA.className = 'fm-card__close';
+      closeA.href = `#family-${p.id}`;
+      closeA.dataset.cardClose = '';
+      closeA.setAttribute('aria-label', 'Close');
+      closeA.textContent = '×';
+
+      const head = document.createElement('header');
+      head.className = 'fm-card__head';
+      const cPin = document.createElement('span');
+      cPin.className = 'fm-card__pin';
+      cPin.setAttribute('aria-hidden', 'true');
+      if (p.id === ROOT && rootPhotoSrc) {
+        const img = document.createElement('img');
+        img.src = rootPhotoSrc;
+        img.alt = '';
+        cPin.appendChild(img);
+      } else {
+        const sp = document.createElement('span');
+        sp.textContent = initials(p) || '?';
+        cPin.appendChild(sp);
+      }
+      const hWrap = document.createElement('div');
+      const h3 = document.createElement('h3');
+      h3.id = `about-${p.id}-name`;
+      h3.className = 'fm-card__name';
+      h3.textContent = fullName(p);
+      hWrap.appendChild(h3);
+      if (yr) {
+        const yp = document.createElement('p');
+        yp.className = 'fm-card__years';
+        yp.textContent = yr;
+        hWrap.appendChild(yp);
+      }
+      if (p.pending) {
+        const soon = document.createElement('p');
+        soon.className = 'fm-card__soon';
+        soon.textContent = 'We are still gathering this name.';
+        hWrap.appendChild(soon);
+      }
+      head.append(cPin, hWrap);
+      card.append(closeA, head);
+
+      if (p.otherNames?.length) {
+        const aka = document.createElement('p');
+        aka.className = 'fm-card__aka';
+        aka.textContent = `Also known as ${p.otherNames.join(' · ')}`;
+        card.appendChild(aka);
+      }
+
+      if (!p.nameOnly && !p.private) {
+        const facts: [string, string][] = [];
+        if (p.born) facts.push(['Born', [p.born, p.bornWhere].filter(Boolean).join(', ')]);
+        else if (p.bornWhere) facts.push(['Born in', p.bornWhere]);
+        if (p.died) facts.push(['Died', p.died]);
+        if (p.hometown) facts.push(['From', p.hometown]);
+        if (p.work) facts.push(['Work / role', p.work]);
+        if (facts.length) {
+          const dl = document.createElement('dl');
+          dl.className = 'fm-card__facts';
+          for (const [k, v] of facts) {
+            const dt = document.createElement('dt');
+            dt.textContent = k;
+            const dd = document.createElement('dd');
+            dd.textContent = v;
+            dl.append(dt, dd);
+          }
+          card.appendChild(dl);
+        }
+        if (p.note) {
+          const np = document.createElement('p');
+          np.className = 'fm-card__note';
+          np.textContent = p.note;
+          card.appendChild(np);
+        }
+      }
+
+      const spList = spousesOfList(byId, marriages, p.id);
+      const relGroups: { label: string; list: Person[] }[] = [
+        { label: 'Parents', list: parentsOfList(byId, p) },
+        { label: spList.length > 1 ? 'Married to (in order)' : 'Married to', list: spList },
+        { label: 'Children', list: childrenOfList(people, p.id) },
+        {
+          label: 'Related',
+          list: [...(p.linkedTo && byId.has(p.linkedTo) ? [byId.get(p.linkedTo)!] : []), ...linkedFromList(people, p.id)],
+        },
+      ].filter((g) => g.list.length > 0);
+
+      for (const g of relGroups) {
+        const div = document.createElement('div');
+        div.className = 'fm-card__rel';
+        const h4 = document.createElement('h4');
+        h4.textContent = g.label;
+        const ul = document.createElement('ul');
+        ul.setAttribute('role', 'list');
+        for (const q of g.list) {
+          const li = document.createElement('li');
+          const ja = document.createElement('a');
+          ja.href = `#about-${q.id}`;
+          ja.dataset.jump = q.id;
+          ja.textContent = displayName(q);
+          li.appendChild(ja);
+          if (g.label === 'Related') {
+            const note = document.createElement('span');
+            note.textContent = q.linkedTo === p.id ? ` (${linkWord(q.link, q.sex)})` : ` (as ${linkWord(p.link, p.sex)})`;
+            li.appendChild(note);
+          }
+          if (q.childOf && g.label === 'Children') {
+            const note = document.createElement('span');
+            note.textContent = ` (${q.childOf.toLowerCase()})`;
+            li.appendChild(note);
+          }
+          ul.appendChild(li);
+        }
+        div.append(h4, ul);
+        card.appendChild(div);
+      }
+
+      for (const fig of existingTributes.get(p.id) ?? []) {
+        card.appendChild(fig);
+      }
+
+      panel.appendChild(card);
+    }
+
+    // Refresh live node & line references and re-apply filters
+    nodes = [...dlg.querySelectorAll<HTMLAnchorElement>('.fm-node')];
+    lines = [...dlg.querySelectorAll<SVGElement>('[data-ids]')];
+    apply();
+
+    // Also keep FamilyPreview (her-story) and FamilyPit (funeral) counts & children list in sync
+    const kids = childrenOfList(people, ROOT);
+    const pitSub = document.querySelector<HTMLElement>('.pit__sub');
+    if (pitSub) {
+      pitSub.textContent = `Her ${kids.length} children, their families, her people and her husband’s people, ${people.length} so far.`;
+    }
+    const fpKids = document.querySelector<HTMLUListElement>('.fp-kids');
+    if (fpKids && kids.length) {
+      fpKids.replaceChildren();
+      for (const k of kids) {
+        const li = document.createElement('li');
+        li.className = ['fp-kid', k.pending ? 'fp-kid--pending' : '', k.childOf ? 'fp-kid--adopted' : ''].filter(Boolean).join(' ');
+        const pin = document.createElement('span');
+        pin.className = 'fp-kid__pin';
+        pin.setAttribute('aria-hidden', 'true');
+        pin.textContent = initials(k) || '·';
+        const nm = document.createElement('span');
+        nm.className = 'fp-kid__name';
+        nm.textContent = displayName(k);
+        li.append(pin, nm);
+        if (k.childOf) {
+          const tag = document.createElement('span');
+          tag.className = 'fp-kid__tag';
+          tag.textContent = k.childOf.toLowerCase();
+          li.appendChild(tag);
+        }
+        fpKids.appendChild(li);
+      }
+    }
+  }
+
+  (async () => {
+    try {
+      const res = await fetch('/api/family', { headers: { Accept: 'application/json' } });
+      if (!res.ok) return;
+      const data = (await res.json()) as { live?: boolean; people?: Person[]; marriages?: Marriage[] };
+      if (data.live && data.people?.length) {
+        rebuildLiveTree(data.people, data.marriages || []);
+        if (dlg.open && initialHashMatch?.[1]) {
+          showCard(initialHashMatch[1]);
+        }
+      }
+    } catch {
+      // Static family tree remains available offline
+    }
+  })();
 </script>

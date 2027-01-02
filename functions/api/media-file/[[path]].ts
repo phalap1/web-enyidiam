@@ -73,9 +73,14 @@ export async function onRequestGet({ request, env, params }: PagesContext): Prom
 
   const url = new URL(request.url);
   if (url.searchParams.get('download') === '1') {
+    const auth = checkAdmin(request, env);
+    if (!auth.ok) {
+      return new Response('Unauthorized', { status: 401, headers: { 'Cache-Control': 'no-store' } });
+    }
     const base = key.split('/').pop() || 'photo.webp';
     const safeName = base.replace(/[^a-zA-Z0-9._-]/g, '-');
     headers.set('Content-Disposition', `attachment; filename="${safeName}"`);
+    headers.set('Cache-Control', 'private, no-store');
   }
 
   return new Response(object.body, { status: 200, headers });

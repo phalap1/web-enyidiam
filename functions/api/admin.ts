@@ -91,10 +91,11 @@ export async function onRequestGet({ request, env }: PagesContext): Promise<Resp
   }
 
   try {
-    const [settings, tRes, mRes] = await Promise.all([
+    const [settings, tRes, mRes, fRes] = await Promise.all([
       getSiteSettings(cfg),
       restFetch(cfg, 'tributes?select=*&order=display_order.asc,created_at.desc&limit=500'),
       restFetch(cfg, 'site_media?select=*&order=display_order.asc,created_at.desc&limit=500'),
+      restFetch(cfg, 'site_settings?key=eq.family_tree&select=value,updated_at&limit=1'),
     ]);
 
     if (!tRes.ok || !mRes.ok) {
@@ -110,6 +111,14 @@ export async function onRequestGet({ request, env }: PagesContext): Promise<Resp
 
     const tributes = (await tRes.json()) as Record<string, any>[];
     const media = (await mRes.json()) as Record<string, any>[];
+    const familyRows = fRes.ok ? ((await fRes.json()) as { value?: Record<string, any>; updated_at?: string }[]) : [];
+    const familyVal = familyRows[0]?.value;
+    const familyTree = {
+      live: Array.isArray(familyVal?.people) && familyVal.people.length > 0,
+      people: Array.isArray(familyVal?.people) ? familyVal.people : [],
+      marriages: Array.isArray(familyVal?.marriages) ? familyVal.marriages : [],
+      updatedAt: familyRows[0]?.updated_at ?? null,
+    };
 
     const urlMap = await resolveMediaUrls(
       cfg,
@@ -133,6 +142,7 @@ export async function onRequestGet({ request, env }: PagesContext): Promise<Resp
         storageMode: hasR2(env) ? 'r2' : 'supabase',
         submissionsLive: settings.submissionsLive,
         cmsPrimary: settings.cmsPrimary,
+        familyTree,
         tributes: tributes.map((t) => {
           const hdUrl = t.image_path ? urlMap.get(t.image_path) ?? null : null;
           const thumbUrl = (t.thumb_path ? urlMap.get(t.thumb_path) : null) ?? hdUrl;
@@ -430,6 +440,115 @@ export async function onRequestPost({ request, env }: PagesContext): Promise<Res
       });
     }
     return json({ ok: true, cmsPrimary: value }, 200, { 'Cache-Control': 'no-store' });
+  }
+
+  if (action === 'save_family_tree') {
+    const rawPeople = Array.isArray(body.people) ? body.people : null;
+    const rawMarriages = Array.isArray(body.marriages) ? body.marriages : null;
+    if (!rawPeople || !rawPeople.length || !rawMarriages) {
+      return json({ ok: false, error: 'Family tree must include at least one person and a marriages list.' }, 400, {
+        'Cache-Control': 'no-store',
+      });
+    }
+
+    const seenP = new Set<string>();
+    const cleanPeople: Record<string, unknown>[] = [];
+    for (const item of rawPeople.slice(0, 400)) {
+      if (!item || typeof item !== 'object') continue;
+      const p = item as Record<string, unknown>;
+      const id = cleanText(p.id, 16).toUpperCase();
+      if (!/^P[0-9]+$/.test(id) || seenP.has(id)) continue;
+      seenP.add(id);
+
+      const born = cleanText(p.born, 32) || null;
+      const died = cleanText(p.died, 32) || null;
+      const bornYear = cleanText(p.bornYear, 12) || (born && /^\d{4}/.test(born) ? born.slice(0, 4) : null);
+      const diedYear = cleanText(p.diedYear, 12) || (died && /^\d{4}/.test(died) ? died.slice(0, 4) : null);
+      const otherNames = Array.isArray(p.otherNames)
+        ? p.otherNames.map((x) => cleanText(x, 80)).filter(Boolean).slice(0, 8)
+        : typeof p.otherNames === 'string'
+          ? p.otherNames.split(/[·,;]/).map((x) => x.trim()).filter(Boolean).slice(0, 8)
+          : [];
+      const orderNum = p.order === null || p.order === '' || p.order === undefined ? null : Number(p.order);
+
+      cleanPeople.push({
+        id,
+        name: cleanText(p.name, 120) || null,
+        title: cleanText(p.title, 40) || null,
+        pending: Boolean(p.pending),
+        nameOnly: Boolean(p.nameOnly),
+        private: Boolean(p.private),
+        sex: ['Male', 'Female'].includes(String(p.sex || '')) ? String(p.sex) : null,
+        father: /^P[0-9]+$/.test(cleanText(p.father, 16)) ? cleanText(p.father, 16) : null,
+        mother: /^P[0-9]+$/.test(cleanText(p.mother, 16)) ? cleanText(p.mother, 16) : null,
+        childOf: cleanText(p.childOf, 40) || null,
+        linkedTo: /^P[0-9]+$/.test(cleanText(p.linkedTo, 16)) ? cleanText(p.linkedTo, 16) : null,
+        link: cleanText(p.link, 60) || null,
+        order: orderNum !== null && Number.isFinite(orderNum) ? Math.round(orderNum) : null,
+        late: p.late === true ? true : p.late === false ? false : null,
+        otherNames,
+        born,
+        bornYear,
+        died,
+        diedYear,
+        bornWhere: cleanText(p.bornWhere, 120) || null,
+        hometown: cleanText(p.hometown, 160) || null,
+        work: cleanText(p.work, 140) || null,
+        note: cleanText(p.note, 800) || null,
+        photo: cleanText(p.photo, 120) || null,
+      });
+    }
+
+    if (!seenP.has('P001')) {
+      return json({ ok: false, error: 'Root person P001 (Mama Enyidia) cannot be removed.' }, 400, {
+        'Cache-Control': 'no-store',
+      });
+    }
+
+    const seenM = new Set<string>();
+    const cleanMarriages: Record<string, unknown>[] = [];
+    for (const item of rawMarriages.slice(0, 200)) {
+      if (!item || typeof item !== 'object') continue;
+      const m = item as Record<string, unknown>;
+      const id = cleanText(m.id, 16).toUpperCase();
+      const husband = cleanText(m.husband, 16).toUpperCase();
+      const wife = cleanText(m.wife, 16).toUpperCase();
+      if (!/^M[0-9]+$/.test(id) || seenM.has(id) || !seenP.has(husband) || !seenP.has(wife) || husband === wife) {
+        continue;
+      }
+      seenM.add(id);
+      const wifeNo = m.wifeNo === null || m.wifeNo === '' || m.wifeNo === undefined ? null : Number(m.wifeNo);
+      cleanMarriages.push({
+        id,
+        husband,
+        wife,
+        wifeNo: wifeNo !== null && Number.isFinite(wifeNo) ? Math.round(wifeNo) : null,
+        type: cleanText(m.type, 40) || null,
+        year: cleanText(m.year, 24) || null,
+        ended: cleanText(m.ended, 40) || null,
+        note: cleanText(m.note, 240) || null,
+      });
+    }
+
+    const value = {
+      people: cleanPeople,
+      marriages: cleanMarriages,
+      updatedBy: auth.actor,
+      updatedAt: new Date().toISOString(),
+    };
+    const res = await restFetch(cfg, 'site_settings?on_conflict=key', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: JSON.stringify({ key: 'family_tree', value }),
+    });
+    if (!res.ok) {
+      return json({ ok: false, error: 'Could not save family tree.' }, 502, {
+        'Cache-Control': 'no-store',
+      });
+    }
+    return json({ ok: true, count: { people: cleanPeople.length, marriages: cleanMarriages.length }, familyTree: value }, 200, {
+      'Cache-Control': 'no-store',
+    });
   }
 
   if (action === 'moderate' || action === 'update_tribute') {

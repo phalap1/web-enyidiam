@@ -91,11 +91,10 @@ export function createVideoFigure(v: CmsVideo): HTMLElement {
   facade.dataset.id = v.id;
   facade.dataset.title = v.title;
 
-  const a = document.createElement('a');
-  a.className = 'yt__link';
-  a.href = `https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}`;
-  a.target = '_blank';
-  a.rel = 'noopener';
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'yt__link';
+  trigger.setAttribute('aria-label', `Play video: ${v.title}`);
 
   const img = document.createElement('img');
   img.className = 'yt__poster';
@@ -106,6 +105,7 @@ export function createVideoFigure(v: CmsVideo): HTMLElement {
   img.height = 720;
   img.loading = 'lazy';
   img.decoding = 'async';
+  img.draggable = false;
 
   const play = document.createElement('span');
   play.className = 'yt__play';
@@ -120,8 +120,8 @@ export function createVideoFigure(v: CmsVideo): HTMLElement {
   sr.textContent = 'Play video: ';
   label.append(sr, document.createTextNode(v.title));
 
-  a.append(img, play, label);
-  facade.appendChild(a);
+  trigger.append(img, play, label);
+  facade.appendChild(trigger);
   fig.appendChild(facade);
 
   if (v.description) {
@@ -234,7 +234,7 @@ export function createTributeArticle(t: CmsTribute, basePath = '/'): HTMLElement
     const mapP = document.createElement('p');
     mapP.className = 'tribute__map';
     const mapA = document.createElement('a');
-    mapA.href = `${basePath}her-story/#family-${t.personId}`;
+    mapA.href = `${basePath}her-story/?from=tributes#family-${t.personId}`;
     mapA.textContent = `Find ${shortName} on the family map`;
     mapP.appendChild(mapA);
     foot.appendChild(mapP);

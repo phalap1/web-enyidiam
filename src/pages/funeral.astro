@@ -75,19 +75,15 @@ const tel = (n: string) => `tel:+${n}`;
     </div>
   </section>
 
-  <FamilyMap home="family-pit" />
+  <FamilyMap home="family-pit" returnLabel="Back to funeral arrangements" />
 
   {posters.map((p) => (
     <dialog class="viewer" id="poster" aria-label="Burial poster">
       <button class="viewer__close" type="button" data-poster-close aria-label="Close">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
-      <img src={p.full} alt={p.alt} width={p.src.width} height={p.src.height} loading="lazy" decoding="async" />
+      <img src={p.full} alt={p.alt} width={p.src.width} height={p.src.height} loading="lazy" decoding="async" draggable="false" />
       <div class="viewer__bar">
-        <a class="viewer__save" href={url('burial-poster.jpg')} download="Nne-Omereoha-burial-poster.jpg">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Download poster
-        </a>
         <p class="viewer__mark">{maker.lead} <span>{maker.name}<sup>{maker.mark}</sup></span></p>
       </div>
     </dialog>

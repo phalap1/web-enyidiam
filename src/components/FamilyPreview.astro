@@ -120,8 +120,8 @@ const photo = photoOf(mama);
     height: var(--space-s);
     border-left: 2px dashed rgb(123 74 43 / 45%);
   }
-  .fp-kid { display: grid; justify-items: center; gap: 0.3rem; }
-  .fp-kid__pin {
+  .fp-kids :global(.fp-kid) { display: grid; justify-items: center; gap: 0.3rem; }
+  .fp-kids :global(.fp-kid__pin) {
     display: grid;
     place-items: center;
     width: 40px;
@@ -132,10 +132,10 @@ const photo = photoOf(mama);
     font: 600 0.95rem var(--font-head);
     color: var(--brown);
   }
-  .fp-kid__name { font: 600 1.05rem/1.2 var(--font-head); color: var(--navy-deep); }
-  .fp-kid--pending .fp-kid__name { font-style: italic; font-weight: 500; color: var(--ink-soft); }
-  .fp-kid--pending .fp-kid__pin { background: var(--paper); }
-  .fp-kid__tag { font-size: 0.82rem; color: var(--brown); font-style: italic; }
+  .fp-kids :global(.fp-kid__name) { font: 600 1.05rem/1.2 var(--font-head); color: var(--navy-deep); }
+  .fp-kids :global(.fp-kid--pending .fp-kid__name) { font-style: italic; font-weight: 500; color: var(--ink-soft); }
+  .fp-kids :global(.fp-kid--pending .fp-kid__pin) { background: var(--paper); }
+  .fp-kids :global(.fp-kid__tag) { font-size: 0.82rem; color: var(--brown); font-style: italic; }
 
   .fp-lead { position: relative; max-width: 34ch; color: var(--ink-soft); margin-top: var(--space-s); }
   .fp-open { position: static; }
